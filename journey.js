@@ -336,7 +336,7 @@ let baseFov = 60;
 
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.5, 0.25, 0.28);
+const bloom = new UnrealBloomPass(new THREE.Vector2(1, 1), 0.38, 0.25, 0.34);
 composer.addPass(bloom);
 // speed lens: chromatic split toward the edges + vignette
 const lens = new ShaderPass({
@@ -659,7 +659,7 @@ function updateScenery(t, z, dt) {
   starMat.opacity = 0.75 + Math.sin(t * 1.7) * 0.1;
   moon.position.set(-110, 120, z - 320);
   river.position.x = (t * 2.5) % 6;
-  trackLights.material.opacity = 0.75 + Math.sin(t * 3) * 0.15;
+  trackLights.material.opacity = 0.62 + Math.sin(t * 3) * 0.12;
   const now = new Date(), mins = now.getMinutes() + now.getSeconds() / 60, hrs = (now.getHours() % 12) + mins / 60;
   minHand.rotation.z = -mins / 60 * Math.PI * 2; hourHand.rotation.z = -hrs / 12 * Math.PI * 2;
   const bx = Math.sin(t * 0.06) * 40, by = DECK + 16 + Math.sin(t * 0.2) * 3, bz = z - 80 + Math.sin(t * 0.045) * 40;
@@ -730,6 +730,54 @@ for (const r of [22, 18, 14]) fut.arc(0, DECK + 10, TRACK_END - 20, r, 'xy', 0, 
 for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; fut.seg(Math.cos(a) * 23, DECK + 10 + Math.sin(a) * 23, TRACK_END - 20, Math.cos(a) * 27, DECK + 10 + Math.sin(a) * 27, TRACK_END - 20); }
 fut.seg(-260, 0.2, TRACK_END - 18, 260, 0.2, TRACK_END - 18);
 const future = fut.build(ICE, 0.85); scene.add(future);
+
+/* ---------------- curves: the layout above is built straight, then bent along a gently winding route ---------------- */
+const CURVE_Z0 = 90, CURVE_Z1 = -1400, CSTEP = 1, CN = Math.round((CURVE_Z0 - CURVE_Z1) / CSTEP) + 1;
+// heading (radians) along the route: straight inside the station hall, then soft left/right bends
+const routeHeading = z => smooth((-z - 25) / 70) * (0.2 * Math.sin(z * 0.011 + 0.4) + 0.09 * Math.sin(z * 0.029 + 1.3));
+const cxT = new Float32Array(CN), czT = new Float32Array(CN), phT = new Float32Array(CN);
+for (let i = 0, px = 0, pz = CURVE_Z0; i < CN; i++) {
+  const ph = routeHeading(CURVE_Z0 - i * CSTEP);
+  cxT[i] = px; czT[i] = pz; phT[i] = ph;
+  px -= Math.sin(ph) * CSTEP; pz -= Math.cos(ph) * CSTEP;
+}
+const _bend = { x: 0, z: 0, ph: 0 };
+// maps a point of the straight layout (x across the track, z along it) onto the curved route
+function bend(x, z) {
+  const f = (CURVE_Z0 - z) / CSTEP;
+  let cx0, cz0, ph;
+  if (f <= 0) { cx0 = 0; cz0 = z; ph = 0; }
+  else if (f >= CN - 1) { ph = phT[CN - 1]; const over = (f - (CN - 1)) * CSTEP; cx0 = cxT[CN - 1] - Math.sin(ph) * over; cz0 = czT[CN - 1] - Math.cos(ph) * over; }
+  else { const i = Math.floor(f), u = f - i; cx0 = cxT[i] + (cxT[i + 1] - cxT[i]) * u; cz0 = czT[i] + (czT[i + 1] - czT[i]) * u; ph = phT[i] + (phT[i + 1] - phT[i]) * u; }
+  _bend.x = cx0 + x * Math.cos(ph); _bend.z = cz0 - x * Math.sin(ph); _bend.ph = ph;
+  return _bend;
+}
+{
+  const keepStraight = new Set([grid, stars, moon, birds, shoot, streaks, train]);
+  for (const obj of [...scene.children]) {
+    if (keepStraight.has(obj)) continue;
+    const plain = obj.position.lengthSq() === 0 && obj.rotation.y === 0 && obj.scale.x === 1;
+    if ((obj.isLineSegments || obj.isPoints || obj.isLine) && plain) {        // bend every vertex
+      const a = obj.geometry.attributes.position.array;
+      for (let i = 0; i < a.length; i += 3) { const b = bend(a[i], a[i + 2]); a[i] = b.x; a[i + 2] = b.z; }
+      obj.geometry.attributes.position.needsUpdate = true;
+      obj.geometry.computeBoundingSphere();
+    } else {                                                                   // buildings, lamps, clock: move + turn as one piece
+      const b = bend(obj.position.x, obj.position.z);
+      obj.position.x = b.x; obj.position.z = b.z; obj.rotation.y += b.ph;
+    }
+  }
+}
+// the passing train is re-bent every frame as it moves along the curve
+const trainParts = train.children.map(m => { m.frustumCulled = false; return { m, src: Float32Array.from(m.geometry.attributes.position.array) }; });
+train.position.set(0, 0, 0);
+function placeTrain(z0) {
+  for (const { m, src } of trainParts) {
+    const a = m.geometry.attributes.position.array;
+    for (let i = 0; i < a.length; i += 3) { const b = bend(TRACK2 + src[i], z0 + src[i + 2]); a[i] = b.x; a[i + 1] = DECK + src[i + 1]; a[i + 2] = b.z; }
+    m.geometry.attributes.position.needsUpdate = true;
+  }
+}
 
 /* ---------------- sound: rumble, rail clacks, wind, passing train, station chime ---------------- */
 class TrainAudio {
@@ -945,7 +993,7 @@ addEventListener("keydown", e => {
 /* ---------------- loop ---------------- */
 const clock = new THREE.Clock();
 let t = 0, speed = 0, yaw = 0, pitch = 0, lastYear = '', lastSpeed = -1, pulse = 0, arrived = -1, shake = 0;
-let prevSpeed = 0, lean = 0, travelled = 0, bump = 0, trainClose = 0, trainApproach = false;
+let bank = 0, prevSpeed = 0, lean = 0, travelled = 0, bump = 0, trainClose = 0, trainApproach = false;
 const targetP = () => clamp(-section.getBoundingClientRect().top / Math.max(1, scrollRange()), 0, 1);
 let p = targetP(), prevZ = zAt(p); // start where the page is (e.g. after a reload) without a speed spike
 
@@ -999,8 +1047,10 @@ function frame() {
   const ub = clamp((BR_A - 4 - z) / (BR_A - BR_B - 8), 0, 1);
   const wb = ub > 0 && ub < 1 ? smooth(ub / 0.22) * smooth((1 - ub) / 0.22) : 0;
   if (wb > 0) {
-    const s0 = STATIONS[0], tx = s0.side * LATERAL, tz = s0.z, dist = Math.hypot(tx, tz - z);
-    yawT = yawT * (1 - wb) + Math.atan2(-tx, -(tz - z)) * wb;
+    const gp = STATIONS[0].group.position, cw = bend(0, z);                 // world positions on the curved route
+    const dx = gp.x - cw.x, dz = gp.z - cw.z, dist = Math.hypot(dx, dz);
+    let yb = Math.atan2(-dx, -dz) - cw.ph; yb = Math.atan2(Math.sin(yb), Math.cos(yb));
+    yawT = yawT * (1 - wb) + yb * wb;
     pitchT = pitchT * (1 - wb) + Math.atan2(7 - (DECK + 2.4), dist) * wb;
   }
   if (caption) caption.style.opacity = wb.toFixed(3);
@@ -1011,7 +1061,7 @@ function frame() {
     if (!train.visible && t > trainNext) { train.visible = true; trainZ = z - 320; }
     if (train.visible) {
       trainZ += dt * 85;
-      train.position.z = trainZ;
+      placeTrain(trainZ);
       const close = Math.abs(trainZ + 45 - z);
       shake = Math.max(shake, close < 50 ? (1 - close / 50) * 0.7 : 0);
       trainClose = close < 90 ? 1 - close / 90 : 0; trainApproach = trainZ + 45 < z;
@@ -1035,11 +1085,14 @@ function frame() {
 
   const rattle = sp + shake;
   const jx = (Math.random() - 0.5) * 0.025 * rattle, jy = (Math.random() - 0.5) * 0.025 * rattle;
-  camera.position.set(
-    Math.sin(t * 0.6) * 0.04 + jx,
+  const curveAhead = bend(0, z - 3).ph, curveBehind = bend(0, z + 3).ph;
+  const turnRate = (curveAhead - curveBehind) / 6;                           // how sharply the track bends here
+  const cam = bend(Math.sin(t * 0.6) * 0.04 + jx, z);
+  camera.position.set(cam.x,
     DECK + 2.4 + Math.sin(t * 19) * 0.015 * rattle + Math.sin(t * 1.6) * 0.008 + jy + bump * 0.03 * (0.3 + sp),
-    z);
-  camera.rotation.set(pitch - 0.02 + lean + bump * 0.004, yaw, Math.sin(t * 0.9) * 0.004 + Math.sin(t * 7) * 0.003 * rattle);
+    cam.z);
+  bank += (clamp(turnRate * 9, -0.06, 0.06) - bank) * 0.05;                 // lean into the bend
+  camera.rotation.set(pitch - 0.02 + lean + bump * 0.004, yaw + cam.ph, bank + Math.sin(t * 0.9) * 0.004 + Math.sin(t * 7) * 0.003 * rattle);
 
   updateScenery(t, z, dt);
   audio.update(sp, trainClose, trainApproach);
@@ -1053,19 +1106,19 @@ function frame() {
     d.z += speed * dt * 0.8 + dt * 4;
     if (d.z > 4) d.z -= 124;
     const o = i * 6;
-    stPos[o] = d.x; stPos[o + 1] = d.y; stPos[o + 2] = z + d.z;
-    stPos[o + 3] = d.x; stPos[o + 4] = d.y; stPos[o + 5] = z + d.z - len;
+    let b = bend(d.x, z + d.z); stPos[o] = b.x; stPos[o + 1] = d.y; stPos[o + 2] = b.z;
+    b = bend(d.x, z + d.z - len); stPos[o + 3] = b.x; stPos[o + 4] = d.y; stPos[o + 5] = b.z;
   }
   stG.attributes.position.needsUpdate = true;
   streaks.material.opacity = sp * 0.85;
 
   // post-processing intensity
-  bloom.strength = 0.5 + sp * 0.35 + pulse * 0.7;
+  bloom.strength = 0.38 + sp * 0.25 + pulse * 0.45;
   lens.uniforms.amount.value = 0.0015 + sp * 0.018 + pulse * 0.008;
   lens.uniforms.vig.value = 0.45 + sp * 0.35;
 
   anim.forEach(f => f(t));
-  orbs.forEach(o => (o.material.opacity = 0.18 + (Math.sin(t * 0.8 + o.userData.ph) + 1) * 0.14));
+  orbs.forEach(o => (o.material.opacity = 0.14 + (Math.sin(t * 0.8 + o.userData.ph) + 1) * 0.1));
   future.material.opacity = 0.5 + Math.sin(t * 2) * 0.2 + smooth((p - 0.85) / 0.15) * 0.3;
 
   // HUD
