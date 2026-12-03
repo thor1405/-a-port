@@ -888,13 +888,12 @@ track.innerHTML = `<div class="jt-line"><i id="jFill"></i></div>` + STATIONS.map
      <span class="jt-dot"></span><span class="jt-label"><em>0${i + 1}</em> ${s.short}</span></button>`).join('');
 const fill = $('jFill'), stops = [...track.querySelectorAll('.jt-stop')];
 const scrollRange = () => section.offsetHeight - innerHeight;
-const scrollToP = p => scrollTo({ top: section.offsetTop + p * scrollRange(), behavior: 'smooth' });
-stops.forEach(b => b.addEventListener('click', () => scrollToP(stationP[+b.dataset.i])));
-$('jSkip').addEventListener('click', () => $('about').scrollIntoView({ behavior: 'smooth' }));
+stops.forEach(b => b.addEventListener('click', () => { desire = stationP[+b.dataset.i]; }));   // the train rides there
+$('jSkip').addEventListener('click', () => { releaseUntil = performance.now() + 2500; $('about').scrollIntoView({ behavior: 'smooth' }); });
 const soundBtn = $('jSound');
 const setSound = on => { soundBtn.querySelector('b').textContent = on ? 'ON' : 'OFF'; soundBtn.classList.toggle('on', on); };
 soundBtn.addEventListener('click', () => setSound(audio.toggle()));
-$('jBoard')?.addEventListener('click', () => { setSound(audio.toggle(true)); scrollToP(stationP[0] * 0.6); });
+$('jBoard')?.addEventListener('click', () => { setSound(audio.toggle(true)); desire = Math.max(desire, stationP[0] * 0.6); });
 const gyroBtn = $('jGyro');
 gyroBtn?.addEventListener('click', async () => {
   if (gyro.on) { gyro.on = false; removeEventListener('deviceorientation', onOrient); gyroBtn.classList.remove('on'); return; }
@@ -993,31 +992,92 @@ addEventListener("keydown", e => {
 /* ---------------- loop ---------------- */
 const clock = new THREE.Clock();
 let t = 0, speed = 0, yaw = 0, pitch = 0, lastYear = '', lastSpeed = -1, pulse = 0, arrived = -1, shake = 0;
-let bank = 0, prevSpeed = 0, lean = 0, travelled = 0, bump = 0, trainClose = 0, trainApproach = false;
+let zoom = 0, bank = 0, prevSpeed = 0, lean = 0, travelled = 0, bump = 0, trainClose = 0, trainApproach = false;
 const targetP = () => clamp(-section.getBoundingClientRect().top / Math.max(1, scrollRange()), 0, 1);
+const P_MAX_SPEED = 0.012;   // slow cruising speed: the full ride takes over a minute at top speed
+let pVel = 0;
 let p = targetP(), prevZ = zAt(p); // start where the page is (e.g. after a reload) without a speed spike
+
+/* ---------------- the page waits for the train ----------------
+   While you are inside the journey, scrolling only tells the train where to go (a short way ahead).
+   The page itself moves exactly as far as the train has travelled, so it can't run ahead of the ride.
+   Once the train reaches the last stop (or the first, going up), normal scrolling takes over again. */
+let desire = p, ourScrollY = -1, releaseUntil = 0;
+const LEAD = 0.12;                                   // how far ahead of the train scrolling can queue up
+const secTop = () => section.offsetTop;
+const engaged = () => performance.now() > releaseUntil && scrollY >= secTop() - 2 && scrollY <= secTop() + scrollRange() + 2;
+function push(dp) {                                  // true when the journey takes the scroll input
+  if (!engaged()) return false;
+  if (dp > 0 && p >= 0.995 && desire >= 1) return false;   // ride finished: continue down the page
+  if (dp < 0 && p <= 0.005 && desire <= 0) return false;   // back at the start: nothing to hold
+  desire = clamp(desire + dp, Math.max(0, p - LEAD), Math.min(1, p + LEAD));
+  return true;
+}
+addEventListener('wheel', e => {
+  const px = e.deltaMode === 1 ? e.deltaY * 40 : e.deltaMode === 2 ? e.deltaY * innerHeight : e.deltaY;
+  if (push(px / scrollRange())) e.preventDefault();
+}, { passive: false });
+let touchY = null;
+addEventListener('touchstart', e => (touchY = e.touches[0].clientY), { passive: true });
+addEventListener('touchend', () => (touchY = null), { passive: true });
+addEventListener('touchmove', e => {
+  if (touchY === null) return;
+  const y = e.touches[0].clientY, dy = touchY - y; touchY = y;
+  if (push(dy * 1.5 / scrollRange())) e.preventDefault();
+}, { passive: false });
+addEventListener('keydown', e => {
+  const k = { ArrowDown: 0.012, ArrowUp: -0.012, PageDown: 0.05, PageUp: -0.05, ' ': e.shiftKey ? -0.05 : 0.05 }[e.key];
+  if (k === undefined || (e.target.closest && e.target.closest('input, textarea, button, a'))) return;
+  if (push(k)) e.preventDefault();
+});
+// links that leave the journey (Explore my profile, Contact, nav) release the hold for a moment
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('a[href^="#"]');
+  if (a && a.getAttribute('href') !== '#journey') releaseUntil = performance.now() + 2500;
+});
+// dragging the scrollbar: the train heads to where you dragged
+addEventListener('scroll', () => {
+  if (Math.abs(scrollY - ourScrollY) < 3) return;
+  if (engaged()) desire = targetP();
+}, { passive: true });
 
 function frame() {
   requestAnimationFrame(frame);
   const r = section.getBoundingClientRect();
   nav && nav.classList.toggle('away', r.top <= 1 && r.bottom > innerHeight * 0.6);
-  if (!visible) return;
+  if (!visible) {                       // journey off-screen: keep the train in sync so coming back has no delay
+    p = targetP(); desire = p; pVel = 0; prevZ = zAt(p); speed = 0;
+    return;
+  }
   const dt = Math.min(clock.getDelta(), 0.05);
   t += dt;
-  p += (targetP() - p) * Math.min(1, dt * 5.5);
+  // the train has momentum: it eases toward where you scrolled, with a top speed and gentle acceleration
+  const target = desire;
+  // critically damped motion: glides into speed and coasts to a stop with no sudden changes;
+  // only when you are far ahead does the cruising speed gently rise so the train can catch up
+  const lag = target - p;
+  const vmax = P_MAX_SPEED + Math.max(0, Math.abs(lag) - 0.05) * 0.5;
+  const want = clamp(lag * 0.5, -vmax, vmax);
+  pVel += (want - pVel) * (1 - Math.exp(-dt * 2));
+  p = clamp(p + pVel * dt, 0, 1);
+  if (Math.abs(target - p) < 0.0015 && Math.abs(pVel) < 0.003) { p = target; pVel = 0; }   // settle exactly
+  if (engaged()) {                     // the page follows the train, never the other way round
+    const y = Math.round(secTop() + p * scrollRange());
+    if (Math.abs(scrollY - y) > 1) { ourScrollY = y; scrollTo({ top: y, behavior: "instant" }); }
+  }
   const z = zAt(p);
   const moved = Math.abs(z - prevZ);
-  speed += (moved / Math.max(dt, 1e-3) - speed) * 0.1; prevZ = z;
+  speed += (moved / Math.max(dt, 1e-3) - speed) * (1 - Math.exp(-dt * 2.5)); prevZ = z;
   const sp = reduced ? 0 : smooth(speed / 45);   // 0..1 "how fast are we going"
   travelled += moved;
-  if (travelled > 12) { travelled %= 12; bump = 1; audio.clack(sp); } // rail joint every 12 m
+  if (travelled > 12) { travelled %= 12; audio.clack(sp); } // rail joint every 12 m
 
   // stations: draw-in, glow, look-at, arrival
-  let yawT = 0, pitchT = 0, near = -1, nearD = 1e9;
+  let yawT = 0, pitchT = 0, near = -1, nearD = 1e9, zoomT = 0;
   STATIONS.forEach((s, i) => {
     const dz = z - s.knot;
     const w = Math.exp(-((dz / 28) ** 2));
-    yawT += -s.side * 0.55 * w; pitchT += -0.03 * w;
+    yawT += -s.side * 0.7 * w; zoomT = Math.max(zoomT, Math.exp(-((dz / 20) ** 2))); pitchT += -0.03 * w;
     if (Math.abs(dz) < nearD) { nearD = Math.abs(dz); near = i; }
 
     const b = smooth(1 - (dz - 18) / 115);           // 0 far ahead → 1 when close
@@ -1072,7 +1132,7 @@ function frame() {
 
   // body physics: lean with acceleration, rail-joint bumps, breathing
   const accel = (speed - prevSpeed) / Math.max(dt, 1e-3); prevSpeed = speed;
-  lean += (clamp(accel * 0.0012, -0.06, 0.06) - lean) * 0.08;
+  lean += (clamp(accel * 0.0006, -0.02, 0.02) - lean) * (1 - Math.exp(-dt * 1.5));
   bump *= 0.82;
 
   // where you look: auto look-out at stations + your own drag / phone motion
@@ -1083,20 +1143,21 @@ function frame() {
   yaw += (yawT * (1 - free) - mouse.x * 0.1 * (1 - free) + lookYaw - yaw) * 0.08;
   pitch += (pitchT * (1 - free) - mouse.y * 0.05 + lookPitch - pitch) * 0.08;
 
-  const rattle = sp + shake;
-  const jx = (Math.random() - 0.5) * 0.025 * rattle, jy = (Math.random() - 0.5) * 0.025 * rattle;
+  const rattle = sp * 0.5 + shake;      // smooth carriage sway (no random jitter)
+  const jx = Math.sin(t * 2.3) * 0.02 * rattle, jy = Math.sin(t * 3.1 + 1) * 0.012 * rattle;
   const curveAhead = bend(0, z - 3).ph, curveBehind = bend(0, z + 3).ph;
   const turnRate = (curveAhead - curveBehind) / 6;                           // how sharply the track bends here
   const cam = bend(Math.sin(t * 0.6) * 0.04 + jx, z);
   camera.position.set(cam.x,
-    DECK + 2.4 + Math.sin(t * 19) * 0.015 * rattle + Math.sin(t * 1.6) * 0.008 + jy + bump * 0.03 * (0.3 + sp),
+    DECK + 2.4 + Math.sin(t * 1.6) * 0.008 + jy,
     cam.z);
   bank += (clamp(turnRate * 9, -0.06, 0.06) - bank) * 0.05;                 // lean into the bend
-  camera.rotation.set(pitch - 0.02 + lean + bump * 0.004, yaw + cam.ph, bank + Math.sin(t * 0.9) * 0.004 + Math.sin(t * 7) * 0.003 * rattle);
+  camera.rotation.set(pitch - 0.02 + lean, yaw + cam.ph, bank + Math.sin(t * 0.9) * 0.004 + Math.sin(t * 1.7) * 0.002 * rattle);
 
   updateScenery(t, z, dt);
   audio.update(sp, trainClose, trainApproach);
-  const fov = baseFov + sp * 14 - pulse * 3;
+  zoom += (zoomT * (1 - free) - zoom) * 0.04;                 // smooth zoom toward the arriving station
+  const fov = baseFov + sp * 4 - pulse - zoom * 18;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
   // speed streaks
@@ -1110,11 +1171,11 @@ function frame() {
     b = bend(d.x, z + d.z - len); stPos[o + 3] = b.x; stPos[o + 4] = d.y; stPos[o + 5] = b.z;
   }
   stG.attributes.position.needsUpdate = true;
-  streaks.material.opacity = sp * 0.85;
+  streaks.material.opacity = sp * 0.4;
 
   // post-processing intensity
-  bloom.strength = 0.38 + sp * 0.25 + pulse * 0.45;
-  lens.uniforms.amount.value = 0.0015 + sp * 0.018 + pulse * 0.008;
+  bloom.strength = 0.38 + sp * 0.1 + pulse * 0.3;
+  lens.uniforms.amount.value = 0.0015 + sp * 0.005 + pulse * 0.003;
   lens.uniforms.vig.value = 0.45 + sp * 0.35;
 
   anim.forEach(f => f(t));
@@ -1125,7 +1186,7 @@ function frame() {
   const passed = STATIONS.filter(s => z < s.knot + 40).length - 1;
   const year = STATIONS[Math.max(0, passed)].label;
   if (year !== lastYear) { yearEl.textContent = year; lastYear = year; }
-  const kmh = Math.round(Math.min(180, speed * 4));
+  const kmh = Math.round(Math.min(160, speed * 9));
   if (kmh !== lastSpeed) { speedEl.textContent = kmh; lastSpeed = kmh; }
   intro.style.opacity = clamp(1 - p * 16, 0, 1);
   intro.style.transform = `translateY(${-p * 600}px)`;
