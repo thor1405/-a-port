@@ -112,13 +112,16 @@
 
     // Soft glow that follows the cursor
     const glow = document.createElement('div'); glow.className = 'cursor-glow'; document.body.appendChild(glow);
-    let gx = innerWidth / 2, gy = innerHeight / 2, tx = gx, ty = gy;
-    addEventListener('pointermove', e => { tx = e.clientX; ty = e.clientY; }, { passive: true });
-    (function follow() {
+    let gx = innerWidth / 2, gy = innerHeight / 2, tx = gx, ty = gy, running = false;
+    function follow() {   // only animates while the cursor is moving, then stops
       gx += (tx - gx) * 0.12; gy += (ty - gy) * 0.12;
       glow.style.transform = `translate(${gx}px, ${gy}px)`;
-      requestAnimationFrame(follow);
-    })();
+      if (Math.abs(tx - gx) + Math.abs(ty - gy) > 0.5) requestAnimationFrame(follow); else running = false;
+    }
+    addEventListener('pointermove', e => {
+      tx = e.clientX; ty = e.clientY;
+      if (!running) { running = true; requestAnimationFrame(follow); }
+    }, { passive: true });
   }
 
   // Tap to flip award cards on touch devices

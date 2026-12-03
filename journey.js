@@ -773,16 +773,20 @@ const mouse = { x: 0, y: 0 };
 addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
 /* ---------------- quality levels: 2 = full, 1 = balanced, 0 = lite (e.g. Raspberry Pi) ---------------- */
-const qualityBtn = $("jQuality");
+const qualityBtn = $("jQuality"), perfNote = $("jPerf");
 const UA = navigator.userAgent;
-const weakGPU = /aarch64|armv7|armv8|Raspberry/i.test(UA) && !/Android|iPhone|iPad/i.test(UA);
+const gl = renderer.getContext();
+const dbgInfo = gl.getExtension("WEBGL_debug_renderer_info");
+const GPU = String(dbgInfo ? gl.getParameter(dbgInfo.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+const softwareGL = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(GPU);   // browser is not using the graphics card
+const weakGPU = softwareGL || (/aarch64|armv7|armv8|Raspberry/i.test(UA) && !/Android|iPhone|iPad/i.test(UA));
 const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
 let qMode = localStorage.getItem("journeyQuality") || "auto";      // auto | high | low
-let tier = qMode === "high" ? 2 : qMode === "low" ? 0 : weakGPU ? 0 : modest ? 1 : 2;
-let useComposer = true;
+const startTier = () => (qMode === "high" ? 2 : qMode === "low" ? 0 : weakGPU ? 0 : modest ? 1 : 2);
+let tier = startTier(), resScale = 1, useComposer = true;
 function applyTier() {
   const dpr = devicePixelRatio || 1;
-  renderer.setPixelRatio(tier === 2 ? Math.min(dpr, 1.5) : tier === 1 ? 1 : 0.7);
+  renderer.setPixelRatio((tier === 2 ? Math.min(dpr, 1.25) : tier === 1 ? 1 : 0.7) * resScale);
   useComposer = tier >= 1;
   lens.enabled = tier === 2;
   dust.visible = tier >= 1;
@@ -796,20 +800,27 @@ function applyTier() {
 qualityBtn?.addEventListener("click", () => {
   qMode = qMode === "auto" ? "high" : qMode === "high" ? "low" : "auto";
   localStorage.setItem("journeyQuality", qMode);
-  tier = qMode === "high" ? 2 : qMode === "low" ? 0 : weakGPU ? 0 : modest ? 1 : 2;
-  fpsFrames = 0; fpsTime = -2;
+  tier = startTier(); resScale = 1; fpsFrames = 0; fpsTime = -1.5;
   applyTier();
 });
+if (softwareGL && perfNote) perfNote.hidden = false;
+$("jPerfClose")?.addEventListener("click", () => (perfNote.hidden = true));
 applyTier();
-let fpsFrames = 0, fpsTime = -2;   // first 2 s are warm-up and not measured
+
+// frame-rate watchdog: steps quality down automatically when the device cannot keep up
+const fpsBox = /[?&]fps/.test(location.search) ? document.body.appendChild(Object.assign(document.createElement("div"), { className: "fps-box" })) : null;
+let fpsFrames = 0, fpsTime = -1.5;   // first 1.5 s are warm-up
 function watchFps(dt) {
-  if (qMode !== "auto" || tier === 0) return;
   fpsTime += dt; if (fpsTime < 0) return;
   fpsFrames++;
-  if (fpsTime >= 2.5) {
-    if (fpsFrames / fpsTime < 42) { tier--; applyTier(); }   // too slow: step quality down
-    fpsFrames = 0; fpsTime = 0;
+  if (fpsTime < 2) return;
+  const fps = fpsFrames / fpsTime;
+  if (qMode === "auto") {
+    if (fps < 42 && tier > 0) { tier--; applyTier(); }
+    else if (fps < 30 && tier === 0 && resScale > 0.6) { resScale = resScale > 0.8 ? 0.75 : 0.55; applyTier(); }
   }
+  if (fpsBox) fpsBox.textContent = Math.round(fps) + " FPS · " + ["lite", "mid", "full"][tier] + " · " + renderer.getPixelRatio().toFixed(2) + "x · " + GPU;
+  fpsFrames = 0; fpsTime = 0;
 }
 
 let visible = true;
