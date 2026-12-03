@@ -311,8 +311,10 @@ const STATIONS = [
   { short: 'MBA', label: '2027', title: 'MBA — Marketing & Business Analytics', sub: 'St Joseph Engineering College, Mangalore',
     lines: ['Ongoing · current score 8.6 / 10', 'Marketing strategy meets business analytics'], color: '#4fd1c5', side: 1, build: mba },
 ];
-const GAP = 80, FIRST = -70, LATERAL = 24, DWELL = 25, END = FIRST - (STATIONS.length - 1) * GAP - 80;
-STATIONS.forEach((s, i) => { s.z = FIRST - i * GAP; s.knot = s.z + DWELL; });
+// stop 1 → 2 is longer: that is where the big bridge crosses the river
+const STATION_Z = [-70, -200, -280, -360, -440, -520, -600];
+const LATERAL = 24, DWELL = 25, END = STATION_Z[STATION_Z.length - 1] - 80;
+STATIONS.forEach((s, i) => { s.z = STATION_Z[i]; s.knot = s.z + DWELL; });
 const knots = [6, ...STATIONS.map(s => s.knot), END];
 const SEG = knots.length - 1;
 const stationP = STATIONS.map((_, i) => (i + 1) / SEG);
@@ -360,68 +362,108 @@ function resize() {
 new ResizeObserver(resize).observe(canvas);
 resize();
 
-/* ---------------- world: ground grid, tracks, poles, skyline, particles ---------------- */
-const TRACK_END = END - 140, TRACK2 = -8.5;
+/* ---------------- world: raised viaduct with three tracks, gantries, skyline, particles ---------------- */
+const TRACK_END = END - 140, DECK = 8, TRACKS = [-4.2, 0, 4.2], TRACK2 = -4.2, EDGE = 6.6;
+const BRIDGE_Z = -135, BR_A = -96, BR_B = -174;          // big arched bridge between stop 1 and stop 2
+const TUNNEL_A = -540, TUNNEL_B = -568;                   // tunnel between On Stage and the MBA
+const HALL_A = 34, HALL_B = -34;                          // grand station hall where the journey starts
+const inBridge = z => z < BR_A + 2 && z > BR_B - 2, inTunnel = z => z < TUNNEL_A + 2 && z > TUNNEL_B - 2;
 const grid = new THREE.GridHelper(1600, 400, 0x1b3560, 0x10213f);
 grid.material.transparent = true; grid.material.opacity = 0.38; grid.position.z = -300; scene.add(grid);
 
 const rails = new Wire();
-for (const x of [-0.75, 0.75, TRACK2 - 0.75, TRACK2 + 0.75]) rails.seg(x, 0.15, 30, x, 0.15, TRACK_END);
+for (const cx of TRACKS) for (const dx of [-0.75, 0.75]) rails.seg(cx + dx, DECK + 0.15, 40, cx + dx, DECK + 0.15, TRACK_END);
 scene.add(rails.build(GOLD, 0.9));
 const sleepers = new Wire();
-for (let z = 30; z > TRACK_END; z -= 1.2) for (const cx of [0, TRACK2]) sleepers.line([[cx - 1.2, 0.05, z], [cx + 1.2, 0.05, z], [cx + 1.2, 0.05, z - 0.3], [cx - 1.2, 0.05, z - 0.3]], true);
-scene.add(sleepers.build(0x6f86b8, 0.4));
+for (let z = 40; z > TRACK_END; z -= 1.2) for (const cx of TRACKS)
+  sleepers.line([[cx - 1.2, DECK + 0.05, z], [cx + 1.2, DECK + 0.05, z], [cx + 1.2, DECK + 0.05, z - 0.3], [cx - 1.2, DECK + 0.05, z - 0.3]], true);
+scene.add(sleepers.build(0x6f86b8, 0.35));
 
-const poles = new Wire();
-const inZone = z => (z < -168 && z > -212) || (z < -482 && z > -522);
-for (let z = 20; z > TRACK_END; z -= 14) for (const sd of [-1, 1]) {
-  if (inZone(z)) continue;
-  poles.seg(sd * 3.2, 0, z, sd * 3.2, 6.6, z); poles.seg(sd * 3.2, 6.2, z, sd * 0.4, 6.2, z); poles.seg(sd * 3.2, 5.2, z, sd * 2.2, 6.2, z);
-  poles.seg(sd * 3.2 - 0.15, 0, z, sd * 3.2 - 0.15, 6.6, z);
-  for (let y = 0.6; y < 6.4; y += 0.6) poles.seg(sd * 3.2, y, z, sd * 3.2 - 0.15, y + 0.6, z);
+// viaduct: deck edges, railings and arched piers down to the ground
+const via = new Wire();
+for (const sd of [-1, 1]) {
+  const x = sd * EDGE;
+  via.seg(x, DECK, 40, x, DECK, TRACK_END); via.seg(x, DECK - 0.9, 40, x, DECK - 0.9, TRACK_END);
+  via.seg(x, DECK + 1.1, 40, x, DECK + 1.1, TRACK_END);
+  for (let z = 40; z > TRACK_END; z -= 2.5) via.seg(x, DECK, z, x, DECK + 1.1, z);
 }
-poles.seg(0, 5.9, 20, 0, 5.9, TRACK_END); poles.seg(0, 6.2, 20, 0, 6.2, TRACK_END);
-for (let z = 20; z > TRACK_END; z -= 3.5) poles.seg(0, 5.9, z, 0, 6.2, z); // catenary droppers
+for (let z = 40; z > TRACK_END; z -= 14) {
+  if (inBridge(z) || inBridge(z - 14) || inTunnel(z) || inTunnel(z - 14)) continue;
+  for (const sd of [-1, 1]) {
+    const x = sd * (EDGE - 0.4);
+    via.box(1.6, DECK - 0.9, 1.6, x, 0, z);
+    via.arc(x, DECK - 6.9, z - 7, 6, 'zy', 0, Math.PI, 28);
+  }
+  via.seg(-(EDGE - 0.4), DECK - 0.9, z, EDGE - 0.4, DECK - 0.9, z);
+}
+scene.add(via.build(0x9fb4e0, 0.4));
+
+// overhead gantries spanning all three tracks + contact wires
+const poles = new Wire();
+for (let z = 30; z > TRACK_END; z -= 28) {
+  if (inBridge(z) || inTunnel(z) || (z < HALL_A && z > HALL_B)) continue;
+  for (const sd of [-1, 1]) {
+    const x = sd * (EDGE - 0.3);
+    poles.seg(x, DECK, z, x, DECK + 7, z); poles.seg(x - sd * 0.3, DECK, z, x - sd * 0.3, DECK + 7, z);
+    for (let y = DECK; y < DECK + 6.6; y += 0.7) poles.seg(x, y, z, x - sd * 0.3, y + 0.7, z);
+  }
+  poles.seg(-(EDGE - 0.3), DECK + 7, z, EDGE - 0.3, DECK + 7, z); poles.seg(-(EDGE - 0.3), DECK + 6.4, z, EDGE - 0.3, DECK + 6.4, z);
+  for (let x = -(EDGE - 0.3); x < EDGE - 0.4; x += 0.9) poles.line([[x, DECK + 6.4, z], [x + 0.45, DECK + 7, z], [x + 0.9, DECK + 6.4, z]]);
+  for (const cx of TRACKS) poles.seg(cx, DECK + 6.4, z, cx, DECK + 5.9, z);
+}
+for (const cx of TRACKS) poles.seg(cx, DECK + 5.9, 30, cx, DECK + 5.9, TRACK_END);
 scene.add(poles.build(GOLD, 0.35));
 
 const sky = new Wire();
 for (let i = 0; i < 300; i++) {
   const sd = Math.random() < 0.5 ? -1 : 1, w = 4 + Math.random() * 9, h = 4 + Math.random() * 28, d = 4 + Math.random() * 9;
-  const x = sd * (36 + Math.random() * 90), z = 40 - Math.random() * (40 - TRACK_END);
+  const x = sd * (40 + Math.random() * 90), z = 40 - Math.random() * (40 - TRACK_END);
   sky.box(w, h, d, x, 0, z);
-  for (let y = 3; y < h; y += 3) sky.seg(x - sd * w / 2, y, z - d / 2, x - sd * w / 2, y, z + d / 2); // floor lines facing the track
+  for (let y = 3; y < h; y += 3) sky.seg(x - sd * w / 2, y, z - d / 2, x - sd * w / 2, y, z + d / 2);
 }
 scene.add(sky.build(0x3a6bb5, 0.3));
 
 const DUST = 2600, dpos = new Float32Array(DUST * 3);
-for (let i = 0; i < DUST; i++) dpos.set([(Math.random() - 0.5) * 90, Math.random() * 22, 30 - Math.random() * (30 - TRACK_END)], i * 3);
+for (let i = 0; i < DUST; i++) dpos.set([(Math.random() - 0.5) * 90, Math.random() * 24, 30 - Math.random() * (30 - TRACK_END)], i * 3);
 const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
 const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xa9c2ff, size: 0.05, transparent: true, opacity: 0.4 })); scene.add(dust);
 
-// soft bokeh orbs
+// soft bokeh texture + big round lights floating beside the tracks
 const tc = document.createElement('canvas'); tc.width = tc.height = 128;
 const cx = tc.getContext('2d'), gr = cx.createRadialGradient(64, 64, 0, 64, 64, 64);
 gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.15, 'rgba(255,225,160,.55)'); gr.addColorStop(0.5, 'rgba(200,190,160,.12)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
 cx.fillStyle = gr; cx.fillRect(0, 0, 128, 128);
 const orbTex = new THREE.CanvasTexture(tc);
 const orbs = [];
-for (let i = 0; i < 70; i++) {
-  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false }));
-  const sd = Math.random() < 0.5 ? -1 : 1;
-  sp.position.set(sd * (12 + Math.random() * 40), 0.8 + Math.random() * 9, 20 - Math.random() * (20 - TRACK_END));
-  sp.scale.setScalar(1.2 + Math.random() * 3.5);
-  sp.userData.ph = Math.random() * 6;
-  scene.add(sp); orbs.push(sp);
+function addOrb(x, y, z, s, op = 0.3) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false }));
+  sp.position.set(x, y, z); sp.scale.setScalar(s); sp.userData.ph = Math.random() * 6;
+  scene.add(sp); orbs.push(sp); return sp;
 }
+for (let i = 0; i < 80; i++) {
+  const sd = Math.random() < 0.5 ? -1 : 1, near = i < 46, z = 30 - Math.random() * (30 - TRACK_END);
+  if (near) addOrb(sd * (EDGE + 1 + Math.random() * 10), DECK - 3 + Math.random() * 8, z, 2.5 + Math.random() * 4);
+  else addOrb(sd * (16 + Math.random() * 40), 1 + Math.random() * 12, z, 1.2 + Math.random() * 3);
+}
+
+// small round lights on the tracks: railing lamps, sparse track lights, and glowing streams on the bridge
+const lightPts = [];
+for (let z = 40; z > TRACK_END; z -= 7) for (const sd of [-1, 1]) lightPts.push(sd * (EDGE - 0.2), DECK + 1.25, z);
+for (let z = 40; z > TRACK_END; z -= 9) for (const cx2 of TRACKS) lightPts.push(cx2 + (Math.random() < 0.5 ? -1 : 1) * 0.95, DECK + 0.25, z);
+for (let z = BR_A; z > BR_B; z -= 0.9) for (const cx2 of TRACKS) for (const dx of [-0.95, 0.95])
+  lightPts.push(cx2 + dx + (Math.random() - 0.5) * 0.2, DECK + 0.25 + Math.random() * 0.25, z + Math.random() * 0.5);
+const lpG = new THREE.BufferGeometry(); lpG.setAttribute('position', new THREE.Float32BufferAttribute(lightPts, 3));
+const trackLights = new THREE.Points(lpG, new THREE.PointsMaterial({ map: orbTex, color: 0xffe3b0, size: 0.6, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+scene.add(trackLights);
 
 // speed streaks that rush past the window
 const STREAKS = 320, stPos = new Float32Array(STREAKS * 6), stCol = new Float32Array(STREAKS * 6), stData = [];
 const cGold = new THREE.Color(GOLD), cIce = new THREE.Color(ICE);
 for (let i = 0; i < STREAKS; i++) {
   const a = Math.random() * Math.PI * 2, r = 3 + Math.random() * 14;
-  stData.push({ x: Math.cos(a) * r, y: Math.max(0.3, 2.4 + Math.sin(a) * r * 0.6), z: -Math.random() * 120 });
+  stData.push({ x: Math.cos(a) * r, y: Math.max(0.3, DECK + 2.4 + Math.sin(a) * r * 0.6), z: -Math.random() * 120 });
   const c = Math.random() < 0.6 ? cIce : cGold;
-  c.toArray(stCol, i * 6); new THREE.Color(0x000000).toArray(stCol, i * 6 + 3); // fade tail
+  c.toArray(stCol, i * 6); new THREE.Color(0x000000).toArray(stCol, i * 6 + 3);
 }
 const stG = new THREE.BufferGeometry();
 stG.setAttribute('position', new THREE.BufferAttribute(stPos, 3));
@@ -430,7 +472,7 @@ const streaks = new THREE.LineSegments(stG, new THREE.LineBasicMaterial({ vertex
 streaks.frustumCulled = false;
 scene.add(streaks);
 
-// a passing train on the neighbouring track
+// a passing train on the left-hand track
 const TW = new Wire(), TA = new Wire();
 for (let c = 0; c < 6; c++) {
   const z0 = c * 15.5;
@@ -442,12 +484,38 @@ for (let c = 0; c < 6; c++) {
 TW.line([[1.5, 0.6, 0], [1.5, 3.2, -2.5], [-1.5, 3.2, -2.5], [-1.5, 0.6, 0]]); TW.seg(1.5, 3.2, -2.5, 1.5, 4.2, 0); TW.seg(-1.5, 3.2, -2.5, -1.5, 4.2, 0);
 TA.arc(0, 1.4, -1.6, 0.35, 'xy', 0, Math.PI * 2, 12);
 const train = new THREE.Group(); train.add(TW.build(GOLD, 0.85), TA.build(ICE, 0.9));
-train.position.x = TRACK2; train.visible = false; scene.add(train);
+train.position.set(TRACK2, DECK, 0); train.visible = false; scene.add(train);
 let trainZ = 0, trainNext = 6;
 
-/* ---------------- extra scenery: stars, moon, mountains, trees, river + bridge, tunnel, birds ---------------- */
-const BRIDGE_Z = -190, TUNNEL_A = -486, TUNNEL_B = -518; // tunnel sits between On Stage and the MBA
+/* ---------------- the grand station hall where you board ---------------- */
+const HA = new Wire(), HR = 15;
+for (let z = HALL_A; z >= HALL_B; z -= 4) {
+  HA.arc(0, DECK, z, HR, 'xy', 0, Math.PI, 56);
+  if (Math.round(z) % 8 === 2) HA.arc(0, DECK, z, HR - 0.7, 'xy', 0.04, Math.PI - 0.04, 56);
+  for (const sd of [-1, 1]) { HA.seg(sd * HR, 0, z, sd * HR, DECK, z); HA.seg(sd * (HR - 0.7), DECK - 0.5, z, sd * HR, DECK + 1.2, z); }
+}
+for (let k = 0; k <= 20; k++) { const a = k / 20 * Math.PI; HA.seg(Math.cos(a) * HR, DECK + Math.sin(a) * HR, HALL_A, Math.cos(a) * HR, DECK + Math.sin(a) * HR, HALL_B); }
+HA.arc(0, DECK, HALL_A, HR + 0.8, 'xy', 0, Math.PI, 64); HA.arc(0, DECK, HALL_A, 5, 'xy', 0, Math.PI, 28);
+for (let k = 1; k < 10; k++) { const a = k / 10 * Math.PI; HA.seg(Math.cos(a) * 5, DECK + Math.sin(a) * 5, HALL_A, Math.cos(a) * HR, DECK + Math.sin(a) * HR, HALL_A); }
+HA.arc(0, DECK, HALL_B, HR + 0.8, 'xy', 0, Math.PI, 64); HA.arc(0, DECK, HALL_B, HR + 1.6, 'xy', 0, Math.PI, 64);
+scene.add(HA.build(0xbfd0f0, 0.42));
+const HP = new Wire();
+for (const sd of [-1, 1]) {                                   // platforms + benches + departure boards
+  HP.box(5.2, 0.9, HALL_A - HALL_B, sd * 9.6, DECK, 0);
+  for (let z = HALL_A - 2; z > HALL_B; z -= 1.6) HP.seg(sd * 7.1, DECK + 0.9, z, sd * 7.1, DECK + 0.9, z - 0.8);
+  for (let z = 24; z > HALL_B + 4; z -= 12) { HP.box(0.6, 0.5, 2.2, sd * 10.6, DECK + 0.9, z); HP.seg(sd * 10.9, DECK + 1.4, z - 1.1, sd * 10.9, DECK + 2.1, z - 1.1); HP.seg(sd * 10.9, DECK + 2.1, z - 1.1, sd * 10.9, DECK + 2.1, z + 1.1); HP.seg(sd * 10.9, DECK + 1.4, z + 1.1, sd * 10.9, DECK + 2.1, z + 1.1); }
+  for (const z of [16, -8]) { HP.line([[sd * 9.6 - 1.6, DECK + 5.4, z], [sd * 9.6 + 1.6, DECK + 5.4, z], [sd * 9.6 + 1.6, DECK + 6.4, z], [sd * 9.6 - 1.6, DECK + 5.4 + 1, z]], true); HP.seg(sd * 9.6, DECK + 6.4, z, sd * 9.6, DECK + 9, z); }
+}
+scene.add(HP.build(GOLD, 0.55));
+const hallClock = new THREE.Group(); hallClock.position.set(0, DECK + 10.5, -12); scene.add(hallClock);
+const CK = new Wire().arc(0, 0, 0, 1.5, 'xy', 0, Math.PI * 2, 48).arc(0, 0, 0, 1.3, 'xy', 0, Math.PI * 2, 48).seg(0, 1.5, 0, 0, 4.5, 0);
+for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2; CK.seg(Math.cos(a) * 1.05, Math.sin(a) * 1.05, 0, Math.cos(a) * 1.25, Math.sin(a) * 1.25, 0); }
+hallClock.add(CK.build(GOLD, 0.9));
+const hourHand = new Wire().seg(0, 0, 0.02, 0, 0.65, 0.02).build(0xffffff, 1), minHand = new Wire().seg(0, 0, 0.02, 0, 1.0, 0.02).build(0xffffff, 1);
+hallClock.add(hourHand, minHand);
+for (let i = 0; i < 16; i++) { const sd = i % 2 ? 1 : -1; addOrb(sd * (6 + Math.random() * 7), DECK + 3 + Math.random() * 5, HALL_A - 4 - Math.random() * (HALL_A - HALL_B - 8), 3 + Math.random() * 3.5, 0.35); }
 
+/* ---------------- extra scenery: stars, moon, mountains, trees, river + bridge, tunnel, birds ---------------- */
 // stars on a dome that travels with you
 const STARS = 1800, sPos = new Float32Array(STARS * 3);
 for (let i = 0; i < STARS; i++) {
@@ -463,7 +531,7 @@ const moon = new THREE.Group(); scene.add(moon);
 const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, color: 0xdfe8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
 moonGlow.scale.setScalar(70); moon.add(moonGlow);
 const MW = new Wire().arc(0, 0, 0, 9, 'xy', 0, Math.PI * 2, 72).arc(0, 0, 0, 9.7, 'xy', 0, Math.PI * 2, 72);
-[[-3, 2, 1.8], [2.5, -1.5, 1.2], [3.5, 3.5, 0.8], [-2, -4, 1.1], [0.5, 0.8, 0.6]].forEach(([cx, cy, r]) => MW.arc(cx, cy, 0, r, 'xy', 0, Math.PI * 2, 20));
+[[-3, 2, 1.8], [2.5, -1.5, 1.2], [3.5, 3.5, 0.8], [-2, -4, 1.1], [0.5, 0.8, 0.6]].forEach(([mx, my, r]) => MW.arc(mx, my, 0, r, 'xy', 0, Math.PI * 2, 20));
 const moonLines = MW.build(0xe8eeff, 0.8); moonLines.material.fog = false; moon.add(moonLines);
 
 // wireframe mountain ranges on both horizons
@@ -478,12 +546,12 @@ for (const sd of [-1, 1]) {
 }
 const mountains = MT.build(0x7b6bc4, 0.3); mountains.material.fog = false; scene.add(mountains);
 
-// trees along the line
+// trees below the viaduct
 const TR = new Wire();
 const blocked = (x, z) => STATIONS.some(s => Math.sign(x) === s.side && Math.abs(z - s.z) < 22)
-  || Math.abs(z - BRIDGE_Z) < 18 || (z < TUNNEL_A + 8 && z > TUNNEL_B - 8) || Math.abs(x - TRACK2) < 3.5;
-for (let placed = 0, tries = 0; placed < 170 && tries < 5000; tries++) {
-  const sd = Math.random() < 0.5 ? -1 : 1, x = sd * (7 + Math.random() * 26), z = 30 - Math.random() * (70 - TRACK_END);
+  || (z < BR_A + 10 && z > BR_B - 10) || (z < TUNNEL_A + 12 && z > TUNNEL_B - 12) || (z < HALL_A + 4 && z > HALL_B - 4 && Math.abs(x) < 17);
+for (let placed = 0, tries = 0; placed < 190 && tries < 6000; tries++) {
+  const sd = Math.random() < 0.5 ? -1 : 1, x = sd * (10 + Math.random() * 28), z = 30 - Math.random() * (70 - TRACK_END);
   if (blocked(x, z)) continue;
   placed++;
   const h = 3 + Math.random() * 3.5;
@@ -492,56 +560,84 @@ for (let placed = 0, tries = 0; placed < 170 && tries < 5000; tries++) {
 }
 scene.add(TR.build(0x7fd1a0, 0.42));
 
-// river crossing with a truss bridge
+// the river under the big bridge
 const WA = new Wire();
-for (let zz = BRIDGE_Z - 11; zz <= BRIDGE_Z + 11; zz += 1.4) for (let x = -226; x < 220; x += 6) WA.seg(x, 0.03, zz, x + 2 + Math.random() * 2.5, 0.03, zz);
+for (let zz = BR_B + 8; zz <= BR_A - 8; zz += 1.4) for (let x = -226; x < 220; x += 6) WA.seg(x, 0.03, zz, x + 2 + Math.random() * 2.5, 0.03, zz);
 const river = WA.build(ICE, 0.45); scene.add(river);
 const BK = new Wire();
-for (const zz of [BRIDGE_Z - 12, BRIDGE_Z + 12]) {
+for (const zz of [BR_B + 7, BR_A - 7]) {
   BK.seg(-220, 0.05, zz, 220, 0.05, zz);
   for (let x = -220; x < 220; x += 2.2) BK.seg(x, 0.05, zz, x + 0.3, 0.5 + Math.random() * 0.5, zz + (zz > BRIDGE_Z ? 0.3 : -0.3));
 }
 scene.add(BK.build(0x7fd1a0, 0.4));
-const BR = new Wire(), bz0 = BRIDGE_Z + 18, bz1 = BRIDGE_Z - 18, BH = 6.2;
-for (const sd of [-1, 1]) {
-  const x = sd * 2.7;
-  BR.seg(x, 0.4, bz0, x, 0.4, bz1); BR.seg(x, 0.6, bz0, x, 0.6, bz1);
-  BR.line([[x, 0.4, bz0], [x, BH, bz0 - 4], [x, BH, bz1 + 4], [x, 0.4, bz1]]);
-  for (let zz = bz0 - 4; zz >= bz1 + 4; zz -= 3) BR.seg(x, 0.4, zz, x, BH, zz);
-  for (let zz = bz0 - 4; zz > bz1 + 4; zz -= 3) { BR.seg(x, 0.4, zz, x, BH, zz - 3); BR.seg(x, BH, zz, x, 0.4, zz - 3); }
-}
-for (let zz = bz0 - 4; zz >= bz1 + 4; zz -= 3) BR.seg(-2.7, BH, zz, 2.7, BH, zz);
-for (let zz = bz0 - 4; zz > bz1 + 4; zz -= 3) { BR.seg(-2.7, BH, zz, 2.7, BH, zz - 3); BR.seg(2.7, BH, zz, -2.7, BH, zz - 3); }
-for (const zz of [BRIDGE_Z - 6, BRIDGE_Z + 6]) BR.box(6.4, 0.4, 1.6, 0, -0.4, zz);
-for (const zz of [bz0 - 4, bz1 + 4]) BR.line([[-1.6, BH - 1.4, zz], [1.6, BH - 1.4, zz], [1.6, BH - 0.4, zz], [-1.6, BH - 0.4, zz]], true);
-scene.add(BR.build(GOLD, 0.75));
 
-// tunnel through a hill, lit by passing lamps
-const TU = new Wire();
-for (let zz = TUNNEL_A; zz >= TUNNEL_B; zz -= 2) {
-  TU.arc(0, 2.2, zz, 4.6, 'xy', -0.25, Math.PI + 0.25, 28);
-  for (const sd of [-1, 1]) TU.seg(sd * Math.cos(0.25) * 4.6, 2.2 - Math.sin(0.25) * 4.6, zz, sd * Math.cos(0.25) * 4.6, 0, zz);
+// the big bridge: three bowstring arch spans over all tracks, gate towers and statues at both ends
+const BR = new Wire(), SPAN = (BR_A - BR_B) / 3, RISE = 9, planes = [-EDGE, -2.1, 2.1, EDGE];
+for (let s = 0; s < 3; s++) {
+  const z0 = BR_A - s * SPAN, z1 = z0 - SPAN, N = 24;
+  for (const x of planes) {
+    const P = (u, h) => [x, DECK + h * 4 * u * (1 - u), z0 + (z1 - z0) * u];
+    for (let i = 0; i < N; i++) {
+      const u = i / N, v = (i + 1) / N;
+      BR.line([P(u, RISE), P(v, RISE)]); BR.line([P(u, RISE - 1.3), P(v, RISE - 1.3)]); BR.line([P(u, i % 2 ? RISE : RISE - 1.3), P(v, i % 2 ? RISE - 1.3 : RISE)]);
+    }
+    for (let i = 2; i < N - 1; i += 2) { const q = P(i / N, RISE - 1.3); BR.seg(q[0], q[1], q[2], x, DECK, q[2]); }
+    BR.seg(x, DECK, z0, x, DECK, z1);
+  }
+  for (let i = 4; i <= 20; i += 4) {
+    const u = i / 24, y = DECK + RISE * 4 * u * (1 - u), zz = z0 + (z1 - z0) * u;
+    for (let k = 0; k < planes.length - 1; k++) { BR.seg(planes[k], y, zz, planes[k + 1], y, zz); BR.seg(planes[k], y, zz, planes[k + 1], y - 1.3, zz - 1.2); }
+  }
 }
-for (let k = 0; k <= 10; k++) {
-  const a = -0.25 + k / 10 * (Math.PI + 0.5);
-  TU.seg(Math.cos(a) * 4.6, 2.2 + Math.sin(a) * 4.6, TUNNEL_A, Math.cos(a) * 4.6, 2.2 + Math.sin(a) * 4.6, TUNNEL_B);
+for (let k = 0; k <= 3; k++) BR.box(14.6, DECK - 0.9, 3, 0, 0, BR_A - k * SPAN);          // river piers
+scene.add(BR.build(GOLD, 0.75));
+const GT = new Wire();
+for (const zEnd of [BR_A + 2, BR_B - 2]) {
+  for (const sd of [-1, 1]) {
+    const x = sd * 9.4;
+    GT.box(3.4, DECK + 12, 3.4, x, 0, zEnd); GT.box(3.8, 0.4, 3.8, x, DECK + 12, zEnd); GT.pyramid(1.9, 5.5, x, DECK + 12.4, zEnd);
+    GT.seg(x, DECK + 17.9, zEnd, x, DECK + 19.2, zEnd);
+    for (const y of [DECK + 2, DECK + 7.5]) GT.archWin(x - sd * 1.72, y, zEnd, 1.2, 3);
+    // statue on a pedestal: horse and rider
+    const sx = sd * 14, y0 = DECK + 2.5;
+    GT.box(3, y0, 3.4, sx, 0, zEnd); GT.box(3.4, 0.3, 3.8, sx, y0 - 0.3, zEnd);
+    GT.box(0.9, 1.1, 2.6, sx, y0 + 1.1, zEnd);
+    for (const lx of [-0.3, 0.3]) for (const lz of [-1, 1]) GT.seg(sx + lx, y0, zEnd + lz, sx + lx, y0 + 1.1, zEnd + lz);
+    GT.seg(sx, y0 + 2.1, zEnd - 1.2, sx, y0 + 3, zEnd - 1.8); GT.box(0.4, 0.4, 0.9, sx, y0 + 2.8, zEnd - 2.1);
+    GT.seg(sx, y0 + 1.9, zEnd + 1.3, sx, y0 + 0.9, zEnd + 1.8);
+    GT.seg(sx, y0 + 2.2, zEnd - 0.2, sx, y0 + 3.5, zEnd - 0.2); GT.arc(sx, y0 + 3.8, zEnd - 0.2, 0.28, 'zy', 0, Math.PI * 2, 12);
+    GT.seg(sx, y0 + 3.2, zEnd - 0.2, sx, y0 + 2.7, zEnd - 1); GT.seg(sx, y0 + 2.2, zEnd - 0.2, sx + sd * 0.4, y0 + 1.5, zEnd + 0.2);
+  }
+  GT.arc(0, DECK, zEnd, 9.4, 'xy', 0, Math.PI, 48); GT.arc(0, DECK, zEnd, 8.8, 'xy', 0, Math.PI, 48);
+}
+scene.add(GT.build(GOLD, 0.8));
+
+// tunnel through a hill (the viaduct runs inside it), lit by passing lamps
+const TU = new Wire(), TRAD = 9;
+for (let zz = TUNNEL_A; zz >= TUNNEL_B; zz -= 2) {
+  TU.arc(0, DECK - 1, zz, TRAD, 'xy', -0.15, Math.PI + 0.15, 32);
+  for (const sd of [-1, 1]) TU.seg(sd * Math.cos(0.15) * TRAD, DECK - 1 - Math.sin(0.15) * TRAD, zz, sd * Math.cos(0.15) * TRAD, 0, zz);
+}
+for (let k = 0; k <= 12; k++) {
+  const a = -0.15 + k / 12 * (Math.PI + 0.3);
+  TU.seg(Math.cos(a) * TRAD, DECK - 1 + Math.sin(a) * TRAD, TUNNEL_A, Math.cos(a) * TRAD, DECK - 1 + Math.sin(a) * TRAD, TUNNEL_B);
 }
 scene.add(TU.build(0x8fa8d8, 0.45));
 const PO = new Wire();
 for (const zz of [TUNNEL_A, TUNNEL_B]) {
-  for (const r of [5.2, 5.8]) PO.arc(0, 2.2, zz, r, 'xy', -0.25, Math.PI + 0.25, 36);
+  for (const r of [TRAD + 0.6, TRAD + 1.2]) PO.arc(0, DECK - 1, zz, r, 'xy', -0.15, Math.PI + 0.15, 40);
   const dir = zz === TUNNEL_A ? 1 : -1;
   for (let k = 0; k < 5; k++) {
-    const R = 9 + k * 6, pts = [];
-    for (let i = 0; i <= 44; i++) { const a = i / 44 * Math.PI; pts.push([Math.cos(a) * R * 1.6, Math.sin(a) * R * 0.75, zz + dir * k * 1.5]); }
+    const R = 24 + k * 6, pts = [];
+    for (let i = 0; i <= 48; i++) { const a = i / 48 * Math.PI; pts.push([Math.cos(a) * R * 1.6, Math.sin(a) * R * 0.75, zz + dir * k * 1.5]); }
     PO.line(pts);
   }
 }
-for (let k = -4; k <= 4; k++) PO.seg(k * 6, Math.max(6.6, 17 - Math.abs(k) * 3), TUNNEL_A, k * 6, Math.max(6.6, 17 - Math.abs(k) * 3), TUNNEL_B);
+for (let k = -5; k <= 5; k++) PO.seg(k * 7, Math.max(17, 30 - Math.abs(k) * 3), TUNNEL_A, k * 7, Math.max(17, 30 - Math.abs(k) * 3), TUNNEL_B);
 scene.add(PO.build(GOLD, 0.6));
 for (let zz = TUNNEL_A - 3; zz > TUNNEL_B; zz -= 6) for (const sd of [-1, 1]) {
   const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, color: 0xffd2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
-  lamp.position.set(sd * 4.1, 3.4, zz); lamp.scale.setScalar(0.9); scene.add(lamp);
+  lamp.position.set(sd * 7.6, DECK + 4.5, zz); lamp.scale.setScalar(1.1); scene.add(lamp);
 }
 
 // a flock of birds that keeps you company
@@ -563,9 +659,12 @@ function updateScenery(t, z, dt) {
   starMat.opacity = 0.75 + Math.sin(t * 1.7) * 0.1;
   moon.position.set(-110, 120, z - 320);
   river.position.x = (t * 2.5) % 6;
-  const cx = Math.sin(t * 0.06) * 40, cy = 22 + Math.sin(t * 0.2) * 3, cz = z - 80 + Math.sin(t * 0.045) * 40;
+  trackLights.material.opacity = 0.75 + Math.sin(t * 3) * 0.15;
+  const now = new Date(), mins = now.getMinutes() + now.getSeconds() / 60, hrs = (now.getHours() % 12) + mins / 60;
+  minHand.rotation.z = -mins / 60 * Math.PI * 2; hourHand.rotation.z = -hrs / 12 * Math.PI * 2;
+  const bx = Math.sin(t * 0.06) * 40, by = DECK + 16 + Math.sin(t * 0.2) * 3, bz = z - 80 + Math.sin(t * 0.045) * 40;
   for (let i = 0; i < BIRDS; i++) {
-    const o = birdOff[i], px = cx + o[0], py = cy + o[1] + Math.sin(t * 0.8 + o[3]) * 0.6, pz = cz + o[2];
+    const o = birdOff[i], px = bx + o[0], py = by + o[1] + Math.sin(t * 0.8 + o[3]) * 0.6, pz = bz + o[2];
     const flap = Math.sin(t * 9 + o[3] * 3) * 0.5;
     bPos.set([px - 0.9, py + flap, pz, px, py, pz, px, py, pz, px + 0.9, py + flap, pz], i * 12);
   }
@@ -586,33 +685,34 @@ function updateScenery(t, z, dt) {
   } else shoot.material.opacity = 0;
 }
 
-/* ---------------- stations: platform + self-drawing landmark ---------------- */
+/* ---------------- stations: raised platform + self-drawing landmark ---------------- */
 const anim = [];
 const platforms = new Wire();
 STATIONS.forEach(s => {
-  const x0 = s.side * 3.9;
-  platforms.box(2.6, 0.9, 34, x0, 0, s.z + 6);
-  for (let z = s.z - 10; z <= s.z + 22; z += 1.6) platforms.seg(x0 - s.side * 1.3, 0.9, z, x0 - s.side * 1.3, 0.9, z + 0.8); // edge markings
+  const x0 = s.side * (EDGE + 1.5), Y = DECK;
+  platforms.box(2.6, 0.9, 34, x0, Y, s.z + 6);
+  for (let z = s.z - 10; z <= s.z + 22; z += 1.6) platforms.seg(x0 - s.side * 1.3, Y + 0.9, z, x0 - s.side * 1.3, Y + 0.9, z + 0.8);
   for (let z = s.z - 8; z <= s.z + 20; z += 8) {
     const lx = x0 + s.side * 0.9;
-    platforms.seg(lx, 0.9, z, lx, 4.6, z); platforms.seg(lx, 4.6, z, lx - s.side * 0.8, 4.6, z);
+    platforms.seg(lx, Y + 0.9, z, lx, Y + 4.6, z); platforms.seg(lx, Y + 4.6, z, lx - s.side * 0.8, Y + 4.6, z);
     const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
-    lamp.position.set(lx - s.side * 0.8, 4.4, z); lamp.scale.setScalar(0.6); scene.add(lamp);
+    lamp.position.set(lx - s.side * 0.8, Y + 4.4, z); lamp.scale.setScalar(0.6); scene.add(lamp);
   }
-  platforms.seg(x0, 0.9, s.knot - 2, x0, 3.4, s.knot - 2); platforms.seg(x0, 0.9, s.knot + 2, x0, 3.4, s.knot + 2);
-  platforms.rect(x0, 3.4, s.knot, 4.6, 1.1); platforms.rect(x0, 3.5, s.knot, 4.4, 0.9);
+  platforms.seg(x0, Y + 0.9, s.knot - 2, x0, Y + 3.4, s.knot - 2); platforms.seg(x0, Y + 0.9, s.knot + 2, x0, Y + 3.4, s.knot + 2);
+  platforms.rect(x0, Y + 3.4, s.knot, 4.6, 1.1); platforms.rect(x0, Y + 3.5, s.knot, 4.4, 0.9);
+  // stairs from the platform down to the landmark
+  for (let k = 0; k < 10; k++) platforms.seg(x0 + s.side * (1.3 + k * 0.9), Y - k * 0.8, s.z + 4, x0 + s.side * (1.3 + k * 0.9), Y - k * 0.8, s.z + 8);
+  platforms.seg(x0 + s.side * 1.3, Y, s.z + 4, x0 + s.side * 10.3, Y - 8, s.z + 4); platforms.seg(x0 + s.side * 1.3, Y, s.z + 8, x0 + s.side * 10.3, Y - 8, s.z + 8);
 
   const g = new THREE.Group();
   const W = new Wire(), A = new Wire(), accent = new THREE.Color(s.color).getHex();
   s.build(g, W, A, anim, accent);
-  s.extras = [...g.children];                         // animated parts appear once the building is drawn
+  s.extras = [...g.children];
   s.wMat = W.build(GOLD, 0.9); s.aMat = A.build(accent, 0.85);
   s.wN = s.wMat.geometry.attributes.position.count; s.aN = s.aMat.geometry.attributes.position.count;
   g.add(s.wMat, s.aMat);
-  // blueprint scan ring that rises while the landmark draws itself
   s.scan = new Wire().arc(0, 0, 0, 15, 'xz', 0, Math.PI * 2, 96).arc(0, 0, 0, 15.6, 'xz', 0, Math.PI * 2, 96).build(accent, 0);
   g.add(s.scan);
-  // arrival shockwave on the ground
   s.wave = new Wire().arc(0, 0, 0, 1, 'xz', 0, Math.PI * 2, 96).arc(0, 0, 0, 0.92, 'xz', 0, Math.PI * 2, 96).build(accent, 0);
   s.wave.position.y = 0.1; s.waveT = 99; g.add(s.wave);
   g.position.set(s.side * LATERAL, 0, s.z);
@@ -623,11 +723,11 @@ STATIONS.forEach(s => {
 });
 scene.add(platforms.build(GOLD, 0.45));
 
-// The future: receding arches + a rising ring on the horizon
+// The future: receding arches on the viaduct + a rising ring on the horizon
 const fut = new Wire();
-for (let k = 0; k < 8; k++) { fut.arc(0, 0, END - 40 - k * 8, 9 + k * 0.8, 'xy', 0, Math.PI, 48); fut.arc(0, 0, END - 40 - k * 8, 8.4 + k * 0.8, 'xy', 0, Math.PI, 48); }
-for (const r of [22, 18, 14]) fut.arc(0, 10, TRACK_END - 20, r, 'xy', 0, Math.PI * 2, 96);
-for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; fut.seg(Math.cos(a) * 23, 10 + Math.sin(a) * 23, TRACK_END - 20, Math.cos(a) * 27, 10 + Math.sin(a) * 27, TRACK_END - 20); }
+for (let k = 0; k < 8; k++) { fut.arc(0, DECK, END - 40 - k * 8, 9 + k * 0.8, 'xy', 0, Math.PI, 48); fut.arc(0, DECK, END - 40 - k * 8, 8.4 + k * 0.8, 'xy', 0, Math.PI, 48); }
+for (const r of [22, 18, 14]) fut.arc(0, DECK + 10, TRACK_END - 20, r, 'xy', 0, Math.PI * 2, 96);
+for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; fut.seg(Math.cos(a) * 23, DECK + 10 + Math.sin(a) * 23, TRACK_END - 20, Math.cos(a) * 27, DECK + 10 + Math.sin(a) * 27, TRACK_END - 20); }
 fut.seg(-260, 0.2, TRACK_END - 18, 260, 0.2, TRACK_END - 18);
 const future = fut.build(ICE, 0.85); scene.add(future);
 
@@ -733,7 +833,7 @@ function onOrient(e) {
 
 /* ---------------- HUD / UI ---------------- */
 const $ = id => document.getElementById(id);
-const intro = $('jIntro'), endEl = $('jEnd'), card = $('jCard'), yearEl = $('jYear'), speedEl = $('jSpeed'), nav = $('nav');
+const caption = $('jCaption'), intro = $('jIntro'), endEl = $('jEnd'), card = $('jCard'), yearEl = $('jYear'), speedEl = $('jSpeed'), nav = $('nav');
 const track = $('jTrack'), flash = $('jFlash');
 track.innerHTML = `<div class="jt-line"><i id="jFill"></i></div>` + STATIONS.map((s, i) =>
   `<button class="jt-stop" type="button" style="--c:${s.color};left:${i / (STATIONS.length - 1) * 100}%" data-i="${i}">
@@ -869,7 +969,7 @@ function frame() {
   STATIONS.forEach((s, i) => {
     const dz = z - s.knot;
     const w = Math.exp(-((dz / 28) ** 2));
-    yawT += -s.side * 0.55 * w; pitchT += 0.14 * w;
+    yawT += -s.side * 0.55 * w; pitchT += -0.03 * w;
     if (Math.abs(dz) < nearD) { nearD = Math.abs(dz); near = i; }
 
     const b = smooth(1 - (dz - 18) / 115);           // 0 far ahead → 1 when close
@@ -894,6 +994,16 @@ function frame() {
     audio.chime();
   }
   if (nearD > 30) arrived = -1;
+
+  // on the bridge the view turns round by itself to look back at the first stop, then forward again
+  const ub = clamp((BR_A - 4 - z) / (BR_A - BR_B - 8), 0, 1);
+  const wb = ub > 0 && ub < 1 ? smooth(ub / 0.22) * smooth((1 - ub) / 0.22) : 0;
+  if (wb > 0) {
+    const s0 = STATIONS[0], tx = s0.side * LATERAL, tz = s0.z, dist = Math.hypot(tx, tz - z);
+    yawT = yawT * (1 - wb) + Math.atan2(-tx, -(tz - z)) * wb;
+    pitchT = pitchT * (1 - wb) + Math.atan2(7 - (DECK + 2.4), dist) * wb;
+  }
+  if (caption) caption.style.opacity = wb.toFixed(3);
   pulse *= 0.95;
 
   // passing train
@@ -927,7 +1037,7 @@ function frame() {
   const jx = (Math.random() - 0.5) * 0.025 * rattle, jy = (Math.random() - 0.5) * 0.025 * rattle;
   camera.position.set(
     Math.sin(t * 0.6) * 0.04 + jx,
-    2.4 + Math.sin(t * 19) * 0.015 * rattle + Math.sin(t * 1.6) * 0.008 + jy + bump * 0.03 * (0.3 + sp),
+    DECK + 2.4 + Math.sin(t * 19) * 0.015 * rattle + Math.sin(t * 1.6) * 0.008 + jy + bump * 0.03 * (0.3 + sp),
     z);
   camera.rotation.set(pitch - 0.02 + lean + bump * 0.004, yaw, Math.sin(t * 0.9) * 0.004 + Math.sin(t * 7) * 0.003 * rattle);
 

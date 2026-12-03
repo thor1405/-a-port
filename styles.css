@@ -421,3 +421,10 @@ body.lite .cursor-glow { display: none; }
 .j-perf b { color: #fff; }
 .j-perf button { position: absolute; top: 8px; right: 10px; background: none; border: 0; color: #ffd9c2; font-size: 1rem; cursor: pointer; }
 .fps-box { position: fixed; z-index: 999; left: 10px; bottom: 10px; padding: 6px 10px; background: rgba(0,0,0,.8); color: #7CFFB2; font: 600 12px var(--mono); pointer-events: none; max-width: 90vw; }
+
+/* ---- bridge look-back caption ---- */
+.j-caption { position: absolute; z-index: 3; left: 50%; top: 168px; transform: translateX(-50%); opacity: 0; pointer-events: none; white-space: nowrap;
+  font: 600 .8rem var(--mono); letter-spacing: .2em; text-transform: uppercase; color: #c3cadb; padding: 10px 18px;
+  border: 1px solid rgba(242,196,109,.35); background: rgba(5,7,13,.6); }
+.j-caption b { color: var(--gold); font-weight: 600; }
+@media (max-width: 900px) { .j-caption { top: 120px; font-size: .68rem; } }
