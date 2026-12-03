@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alice Lobo — MBA, Marketing & Business Analytics</title>
+<meta name="description" content="Portfolio of Alice Lobo — MBA candidate in Marketing & Business Analytics at St Joseph Engineering College, Mangalore.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+
+<div class="loader" id="loader"><div class="loader-ring"></div><span>AL</span></div>
+
+<header class="nav" id="nav">
+  <a href="#home" class="brand">Alice<span>.</span></a>
+  <nav>
+    <a href="#about">About</a>
+    <a href="#education">Education</a>
+    <a href="#experience">Experience</a>
+    <a href="#awards">Awards</a>
+    <a href="#contact" class="nav-cta">Contact</a>
+  </nav>
+  <button class="burger" id="burger" aria-label="Menu"><span></span><span></span></button>
+</header>
+
+<!-- HERO -->
+<section class="hero" id="home">
+  <canvas id="hero3d" class="hero-canvas"></canvas>
+  <div class="hero-content">
+    <p class="eyebrow reveal">MBA 2027 · St Joseph Engineering College</p>
+    <h1 class="reveal">Alice <em>Lobo</em></h1>
+    <p class="role reveal"><span id="typed"></span><span class="caret">|</span></p>
+    <p class="hero-sub reveal">Marketing & Business Analytics candidate with a commerce (ACCA) foundation and a track record of leading events, teams and creative storytelling.</p>
+    <div class="hero-actions reveal">
+      <a href="#contact" class="btn btn-primary">Get in touch</a>
+      <a href="Alice-Lobo-Resume.pdf" class="btn btn-ghost" download>Download résumé</a>
+    </div>
+  </div>
+  <div class="hero-hint">Drag to spin · Click the cap to toss it</div>
+  <a href="#about" class="scroll-hint" aria-label="Scroll down"><span></span></a>
+</section>
+
+<!-- ABOUT -->
+<section class="section" id="about">
+  <div class="container about-grid">
+    <div class="orb-wrap reveal">
+      <canvas id="orb3d"></canvas>
+      <div class="orb-initials">AL</div>
+      <span class="orb-hint">Drag · hover · click</span>
+    </div>
+    <div>
+      <p class="kicker reveal">01 — Profile</p>
+      <h2 class="reveal">Where data meets <em>people</em>.</h2>
+      <p class="lead reveal">I'm an MBA candidate specialising in Marketing & Business Analytics, building on a BCom with ACCA. Alongside academics, I've coordinated inter-collegiate festivals, led a college choir, served as Commerce Secretary, and won recognition for visual storytelling — experiences that taught me how to plan, communicate and deliver with a team.</p>
+      <div class="stats">
+        <div class="stat tilt reveal"><b data-count="8.6" data-dec="1">0</b><span>MBA score / 10</span></div>
+        <div class="stat tilt reveal"><b data-count="8" data-suffix="+">0</b><span>Leadership & event roles</span></div>
+        <div class="stat tilt reveal"><b data-count="4">0</b><span>Awards & honours</span></div>
+        <div class="stat tilt reveal"><b data-count="5">0</b><span>Languages spoken</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PROFESSIONAL PRESENCE (3D suit) -->
+<section class="section suit-section" id="presence">
+  <div class="container suit-grid">
+    <div class="suit-stage reveal">
+      <canvas id="suit3d"></canvas>
+      <button class="replay suit-replay" type="button">↻ Suit up</button>
+      <span class="stage-hint">Drag to turn · click to suit up again</span>
+    </div>
+    <div>
+      <p class="kicker reveal">02 — Professional Presence</p>
+      <h2 class="reveal">Suited for the <em>boardroom</em>.</h2>
+      <p class="lead reveal">From running inter-collegiate festivals to representing students as Commerce Secretary, I bring preparation, poise and polish to every room I walk into.</p>
+      <ul class="skill-list presence-list">
+        <li class="reveal"><b>Confident communicator</b><span>Facilitated student–faculty communication as Commerce Secretary</span></li>
+        <li class="reveal"><b>Team leader</b><span>Led choir, cabinet and inter-collegiate event teams</span></li>
+        <li class="reveal"><b>Analytical mindset</b><span>MBA in Marketing & Business Analytics, BCom with ACCA</span></li>
+      </ul>
+      <div class="swatches reveal">
+        <span>Try a suit colour</span>
+        <button class="swatch active" data-color="#1d2b4f" style="--c:#1d2b4f" aria-label="Navy" title="Navy"></button>
+        <button class="swatch" data-color="#3a3d44" style="--c:#3a3d44" aria-label="Charcoal" title="Charcoal"></button>
+        <button class="swatch" data-color="#15161a" style="--c:#15161a" aria-label="Black" title="Black"></button>
+        <button class="swatch" data-color="#5c1a2b" style="--c:#5c1a2b" aria-label="Burgundy" title="Burgundy"></button>
+        <button class="swatch" data-color="#b08a5a" style="--c:#b08a5a" aria-label="Camel" title="Camel"></button>
+        <button class="swatch" data-color="#e8e2d4" style="--c:#e8e2d4" aria-label="Ivory" title="Ivory"></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EDUCATION -->
+<section class="section section-alt" id="education">
+  <div class="container">
+    <p class="kicker reveal">03 — Education</p>
+    <h2 class="reveal">Academic <em>journey</em></h2>
+
+    <article class="mba-card tilt reveal">
+      <div class="mba-info">
+        <span class="badge">Ongoing · 2027</span>
+        <h3>MBA — Marketing & Business Analytics</h3>
+        <p class="muted">St Joseph Engineering College, Mangalore</p>
+        <div class="score-ring" style="--p:86">
+          <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52"/><circle class="arc" cx="60" cy="60" r="52"/></svg>
+          <div><b>8.6</b><small>/ 10</small></div>
+        </div>
+        <ul class="chips">
+          <li>Marketing Strategy</li><li>Business Analytics</li><li>Consumer Insight</li><li>Data-driven Decisions</li>
+        </ul>
+      </div>
+      <div class="mba-3d">
+        <canvas id="mba3d"></canvas>
+        <button class="replay" type="button">↻ Replay</button>
+        <span class="mba-3d-label">Hover the bars · drag to rotate</span>
+      </div>
+    </article>
+
+    <div class="edu-grid">
+      <div class="edu-card tilt reveal">
+        <span class="edu-year">2025</span>
+        <h4>BCom — ACCA</h4>
+        <p class="muted">St Agnes College (Autonomous), Mangalore</p>
+        <div class="bar"><i style="--w:84%"></i></div>
+        <p class="edu-score">8.4 / 10</p>
+      </div>
+      <div class="edu-card tilt reveal">
+        <span class="edu-year">2022</span>
+        <h4>Pre-University (Class XII)</h4>
+        <p class="muted">State Board, Mangalore</p>
+        <div class="bar"><i style="--w:93.8%"></i></div>
+        <p class="edu-score">93.8%</p>
+      </div>
+      <div class="edu-card tilt reveal">
+        <span class="edu-year">2020</span>
+        <h4>Secondary Education (Class X)</h4>
+        <p class="muted">KSEEB (State), Mangalore</p>
+        <div class="bar"><i style="--w:89.6%"></i></div>
+        <p class="edu-score">89.6%</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- EXPERIENCE -->
+<section class="section" id="experience">
+  <div class="container">
+    <p class="kicker reveal">04 — Experience</p>
+    <h2 class="reveal">Leadership & <em>events</em></h2>
+    <div class="timeline">
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2025</span><h4>Event Coordinator — Tiara, Swar Symphony</h4>
+        <p>Collaborated with organizing teams to ensure smooth scheduling, communication and event operations.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2024–2025 · St Agnes College</span><h4>Choir Secretary — Student Cabinet</h4>
+        <p>Led and coordinated competitions, concerts and cultural events, overseeing planning and successful execution.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2024 · St Agnes College</span><h4>Inter-Collegiate Event Coordinator — Vibranza</h4>
+        <p>Managed event activities and participant management, ensuring smooth execution and team coordination across the media and curation team.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2021–2022 · St Agnes College</span><h4>Commerce Secretary</h4>
+        <p>Coordinated departmental events and student activities, demonstrating leadership, teamwork and organizational skills.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2021–2022 · St Agnes College</span><h4>Agnothon — “Wealth out of Waste”</h4>
+        <p>Planned and coordinated an inter-collegiate event activity, overseeing participant logistics and smooth execution.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">St Agnes College</span><h4>Intra-Collegiate Event Head — Exordium</h4>
+        <p>Oversaw event activities and participant engagement, contributing to seamless event delivery.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">St Agnes College</span><h4>La Fête — French Fiesta</h4>
+        <p>Handled key event responsibilities while supporting efficient team operations and program delivery.</p></div></div>
+      <div class="t-item reveal"><div class="t-dot"></div><div class="t-card tilt">
+        <span class="t-date">2019–2020 · Ladyhill Girls High School</span><h4>Student Cabinet</h4>
+        <p>Represented the student body and supported the coordination of school events and activities.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- AWARDS -->
+<section class="section section-alt" id="awards">
+  <div class="container">
+    <p class="kicker reveal">05 — Recognition</p>
+    <h2 class="reveal">Awards & <em>honours</em></h2>
+    <p class="muted reveal hint">Hover or tap a card to flip it.</p>
+    <div class="awards">
+      <div class="flip reveal" tabindex="0"><div class="flip-inner">
+        <div class="face front"><div class="medal">★</div><h4>Best Outgoing Student</h4><span>St Agnes College · 2022</span></div>
+        <div class="face back"><p>Recognized for academic excellence, leadership, extracurricular involvement and overall contribution to the institution.</p></div>
+      </div></div>
+      <div class="flip reveal" tabindex="0"><div class="flip-inner">
+        <div class="face front"><div class="medal">▶</div><h4>Best Video Editor</h4><span>St Agnes College · 2022</span></div>
+        <div class="face back"><p>Secured first place for creativity, visual storytelling and editing skills.</p></div>
+      </div></div>
+      <div class="flip reveal" tabindex="0"><div class="flip-inner">
+        <div class="face front"><div class="medal">◆</div><h4>Commerce Secretary</h4><span>St Agnes College · 2021–22</span></div>
+        <div class="face back"><p>Coordinated departmental events and student initiatives; facilitated student–faculty communication and supported participation across commerce activities.</p></div>
+      </div></div>
+      <div class="flip reveal" tabindex="0"><div class="flip-inner">
+        <div class="face front"><div class="medal">✦</div><h4>Best Talented Student</h4><span>Ladyhill Girls School · 2020</span></div>
+        <div class="face back"><p>Recognized for academic excellence, leadership, extracurricular involvement and overall contribution to the institution.</p></div>
+      </div></div>
+    </div>
+  </div>
+</section>
+
+<!-- SKILLS & LANGUAGES -->
+<section class="section" id="skills">
+  <div class="container skills-grid">
+    <div>
+      <p class="kicker reveal">06 — Strengths</p>
+      <h2 class="reveal">What I <em>bring</em></h2>
+      <ul class="skill-list">
+        <li class="reveal"><b>Marketing & Analytics</b><span>MBA specialisation in marketing strategy and business analytics</span></li>
+        <li class="reveal"><b>Finance Foundation</b><span>BCom with ACCA — accounting and commerce fundamentals</span></li>
+        <li class="reveal"><b>Event Management</b><span>Planning, logistics and execution of inter-collegiate festivals</span></li>
+        <li class="reveal"><b>Leadership & Teamwork</b><span>Secretary and cabinet roles coordinating students and faculty</span></li>
+        <li class="reveal"><b>Visual Storytelling</b><span>Award-winning video editing and media curation</span></li>
+      </ul>
+    </div>
+    <div>
+      <p class="kicker reveal">Languages</p>
+      <div class="langs">
+        <div class="lang reveal"><span>English</span><div class="bar"><i style="--w:95%"></i></div><small>Fluent</small></div>
+        <div class="lang reveal"><span>Kannada</span><div class="bar"><i style="--w:100%"></i></div><small>Native</small></div>
+        <div class="lang reveal"><span>Konkani</span><div class="bar"><i style="--w:100%"></i></div><small>Native</small></div>
+        <div class="lang reveal"><span>Hindi</span><div class="bar"><i style="--w:40%"></i></div><small>Basic</small></div>
+        <div class="lang reveal"><span>French</span><div class="bar"><i style="--w:35%"></i></div><small>Basic</small></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section class="section contact" id="contact">
+  <div class="container contact-inner">
+    <p class="kicker reveal">07 — Contact</p>
+    <h2 class="reveal">Let's <em>connect</em>.</h2>
+    <p class="lead reveal">Open to internships and opportunities in marketing, business analytics and brand strategy.</p>
+    <div class="contact-cards">
+      <a class="c-card tilt reveal" href="mailto:loboalice24@gmail.com"><span>Email</span><b>loboalice24@gmail.com</b></a>
+      <a class="c-card tilt reveal" href="tel:+919980598097"><span>Phone</span><b>+91 99805 98097</b></a>
+      <a class="c-card tilt reveal" href="https://linkedin.com/in/alicellobo" target="_blank" rel="noopener"><span>LinkedIn</span><b>/in/alicellobo</b></a>
+      <div class="c-card tilt reveal"><span>Location</span><b>Mangalore, Karnataka</b></div>
+    </div>
+  </div>
+</section>
+
+<footer class="footer">© <span id="year"></span> Alice Lobo · Crafted with care in Mangalore</footer>
+
+<script src="main.js"></script>
+<script src="scene3d.js"></script>
+</body>
+</html>
