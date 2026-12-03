@@ -7,7 +7,7 @@
 <meta name="description" content="Portfolio of Alice Lobo — MBA candidate in Marketing & Business Analytics at St Joseph Engineering College, Mangalore.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;600&family=Playfair+Display:ital,wght@0,600;0,700;1,600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script type="importmap">
 { "imports": {
@@ -21,7 +21,7 @@
 <div class="loader" id="loader"><div class="loader-ring"></div><span>AL</span></div>
 
 <header class="nav" id="nav">
-  <a href="#home" class="brand">Alice<span>.</span></a>
+  <a href="#journey" class="brand">Alice<span>.</span></a>
   <nav>
     <a href="#about">About</a>
     <a href="#education">Education</a>
@@ -32,21 +32,49 @@
   <button class="burger" id="burger" aria-label="Menu"><span></span><span></span></button>
 </header>
 
-<!-- HERO -->
-<section class="hero" id="home">
-  <canvas id="hero3d" class="hero-canvas"></canvas>
-  <div class="hero-content">
-    <p class="eyebrow reveal">MBA 2027 · St Joseph Engineering College</p>
-    <h1 class="reveal">Alice <em>Lobo</em></h1>
-    <p class="role reveal"><span id="typed"></span><span class="caret">|</span></p>
-    <p class="hero-sub reveal">Marketing & Business Analytics candidate with a commerce (ACCA) foundation and a track record of leading events, teams and creative storytelling.</p>
-    <div class="hero-actions reveal">
-      <a href="#contact" class="btn btn-primary">Get in touch</a>
-      <a href="Alice-Lobo-Resume.pdf" class="btn btn-ghost" download>Download résumé</a>
+<!-- JOURNEY (first-person train ride through the timeline) -->
+<section class="journey" id="journey">
+  <div class="journey-sticky">
+    <canvas id="journey3d"></canvas>
+    <div class="window-frame"></div>
+    <div class="j-flash" id="jFlash"></div>
+
+    <div class="j-hud">
+      <a href="#journey" class="j-brand">AL<span>.</span></a>
+      <div class="j-right">
+        <div class="j-pill">
+          <span class="j-seg"><i class="j-live"></i><b>AL EXPRESS</b> · MANGALORE → FUTURE</span>
+          <span class="j-seg">YEAR <b id="jYear">2020</b></span>
+          <span class="j-seg"><b id="jSpeed">0</b> KM/H</span>
+        </div>
+        <div class="j-actions">
+          <a href="#contact" class="j-btn j-btn-gold">Contact ↗</a>
+          <button class="j-btn j-btn-dash" id="jSkip" type="button">Skip journey ↓</button>
+        </div>
+      </div>
     </div>
+
+    <div class="j-intro" id="jIntro">
+      <p class="eyebrow">Now boarding · Platform 2020</p>
+      <h1>Alice <em>Lobo</em></h1>
+      <p class="role"><span id="typed"></span><span class="caret">|</span></p>
+      <p class="j-intro-sub">Ride through my journey — from school in Mangalore to an MBA in Marketing &amp; Business Analytics.</p>
+      <div class="j-scroll">Scroll to depart <span>↓</span></div>
+    </div>
+
+    <div class="j-card" id="jCard"></div>
+
+    <div class="j-end" id="jEnd">
+      <p class="eyebrow">Arriving 2027</p>
+      <h2>Next stop: <em>your team</em>.</h2>
+      <div class="hero-actions">
+        <a href="#about" class="btn btn-primary">Explore my profile</a>
+        <a href="Alice-Lobo-Resume.pdf" class="btn btn-ghost" download>Download résumé</a>
+      </div>
+    </div>
+
+    <div class="j-track" id="jTrack"></div>
   </div>
-  <div class="hero-hint">Drag to spin · Click the cap to toss it</div>
-  <a href="#about" class="scroll-hint" aria-label="Scroll down"><span></span></a>
 </section>
 
 <!-- ABOUT -->
@@ -260,5 +288,6 @@
 
 <script src="main.js"></script>
 <script src="scene3d.js"></script>
+<script src="journey.js"></script>
 </body>
 </html>

@@ -285,3 +285,98 @@ h4 { font-size: 1.08rem; font-weight: 600; margin-bottom: 6px; }
 .swatch:hover { transform: translateY(-3px) scale(1.1); }
 .swatch.active { border-color: var(--gold); box-shadow: 0 0 0 4px rgba(242,196,109,.25), inset 0 -6px 10px rgba(0,0,0,.35); }
 @media (max-width: 960px) { .suit-grid { grid-template-columns: 1fr; gap: 40px; } .suit-stage { height: 480px; } }
+
+/* ================= TRAIN JOURNEY ================= */
+:root { --mono: "JetBrains Mono", ui-monospace, Consolas, monospace; }
+.nav { transition: background .3s, padding .3s, border-color .3s, transform .5s ease; }
+.nav.away { transform: translateY(-120%); }
+.journey { position: relative; height: 1100vh; background: #05070d; }
+.journey-sticky { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+#journey3d { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+
+/* train window */
+.window-frame { position: absolute; inset: 14px; border-radius: 46px; pointer-events: none; z-index: 1;
+  box-shadow: 0 0 0 80px #06080e, inset 0 0 0 1px rgba(242,196,109,.22), inset 0 0 140px 40px rgba(0,0,0,.8); }
+.window-frame::before { content: ""; position: absolute; inset: 0; border-radius: inherit;
+  background: linear-gradient(112deg, transparent 22%, rgba(255,255,255,.04) 30%, transparent 37%, transparent 62%, rgba(255,255,255,.025) 67%, transparent 72%); }
+.window-frame::after { content: ""; position: absolute; left: 50%; top: -14px; width: 40%; height: 6px; transform: translateX(-50%); border-radius: 0 0 6px 6px; background: rgba(242,196,109,.12); }
+
+/* HUD */
+.j-hud { position: absolute; top: 34px; left: 44px; right: 44px; z-index: 3; display: flex; justify-content: space-between; align-items: flex-start; font-family: var(--mono); }
+.j-brand { font-family: var(--serif); font-size: 1.6rem; font-weight: 700; }
+.j-brand span { color: var(--gold); }
+.j-right { display: grid; justify-items: end; gap: 12px; }
+.j-pill { display: flex; border: 1px solid rgba(255,255,255,.14); border-radius: 99px; background: rgba(5,7,13,.6); backdrop-filter: blur(8px); font-size: .74rem; letter-spacing: .14em; }
+.j-seg { padding: 11px 20px; color: var(--muted); white-space: nowrap; }
+.j-seg + .j-seg { border-left: 1px solid rgba(255,255,255,.12); }
+.j-seg b { color: var(--gold); font-weight: 600; }
+.j-seg:first-child b { color: var(--text); }
+.j-live { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--gold); margin-right: 10px; box-shadow: 0 0 10px var(--gold); animation: pulse 1.6s infinite; vertical-align: middle; }
+.j-actions { display: flex; gap: 10px; }
+.j-btn { font: 600 .78rem var(--mono); letter-spacing: .14em; text-transform: uppercase; padding: 13px 18px; color: var(--text); background: rgba(5,7,13,.6); border: 1px solid rgba(255,255,255,.14); cursor: pointer; transition: background .2s, border-color .2s, color .2s; }
+.j-btn-gold { background: var(--gold); color: #1a1405; border-color: var(--gold); }
+.j-btn-gold:hover { background: #ffd690; }
+.j-btn-dash { border-style: dashed; }
+.j-btn-dash:hover { border-color: var(--gold); color: var(--gold); }
+
+/* intro + end overlays */
+.j-intro, .j-end { position: absolute; z-index: 2; left: 7vw; top: 50%; translate: 0 -50%; max-width: 640px; text-shadow: 0 2px 24px rgba(0,0,0,.9); }
+.j-intro h1, .j-end h2 { font-family: var(--serif); font-size: clamp(3rem, 7.5vw, 6rem); line-height: 1; margin: 0 0 16px; }
+.j-end h2 { font-size: clamp(2.4rem, 5.5vw, 4.4rem); margin-bottom: 30px; }
+.j-intro-sub { color: #c3cadb; font-size: 1.05rem; max-width: 500px; margin: 8px 0 34px; }
+.j-scroll { font: 600 .78rem var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--gold); }
+.j-scroll span { display: inline-block; margin-left: 8px; animation: nudge 1.6s ease-in-out infinite; }
+@keyframes nudge { 50% { transform: translateY(6px); } }
+.j-end { opacity: 0; left: 50%; translate: -50% -50%; text-align: center; max-width: 960px; width: 90%; }
+.j-end .hero-actions { justify-content: center; }
+
+/* station card */
+.j-card { position: absolute; z-index: 2; left: 7vw; bottom: 150px; width: min(420px, 86vw); opacity: 0; pointer-events: none;
+  padding: 24px 26px; border: 1px solid color-mix(in srgb, var(--c, #f2c46d) 45%, transparent); border-left: 3px solid var(--c, #f2c46d);
+  background: linear-gradient(135deg, rgba(10,14,26,.88), rgba(10,14,26,.66)); backdrop-filter: blur(10px);
+  box-shadow: 0 30px 60px -20px rgba(0,0,0,.7), 0 0 40px -10px color-mix(in srgb, var(--c, #f2c46d) 35%, transparent); }
+.j-card.right { left: auto; right: 7vw; }
+.jc-no { font: 600 .72rem var(--mono); letter-spacing: .18em; text-transform: uppercase; color: var(--c); }
+.j-card h3 { margin: 10px 0 2px; font-size: 1.6rem; }
+.jc-sub { color: var(--muted); font-size: .9rem; margin-bottom: 12px; }
+.j-card ul { list-style: none; display: grid; gap: 6px; }
+.j-card li { font-size: .92rem; padding-left: 18px; position: relative; }
+.j-card li::before { content: ""; position: absolute; left: 0; top: .62em; width: 8px; height: 2px; background: var(--c); }
+
+/* station progress track */
+.j-track { position: absolute; z-index: 3; left: 8vw; right: 8vw; bottom: 52px; height: 40px; font-family: var(--mono); }
+.jt-line { position: absolute; left: 0; right: 0; top: 7px; height: 2px; background: rgba(255,255,255,.12); }
+.jt-line i { position: absolute; left: 0; top: 0; bottom: 0; width: 0; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+.jt-line i::after { content: ""; position: absolute; right: -2px; top: -9px; width: 3px; height: 20px; border-radius: 2px; background: #fff; box-shadow: 0 0 12px #fff; }
+.jt-stop { position: absolute; top: 0; transform: translateX(-50%); background: none; border: 0; color: var(--text); cursor: pointer; display: grid; justify-items: center; gap: 10px; font: inherit; }
+.jt-dot { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--c); background: #05070d; transition: background .3s, box-shadow .3s, transform .3s; }
+.jt-stop.passed .jt-dot { background: var(--c); }
+.jt-stop.current .jt-dot { transform: scale(1.35); box-shadow: 0 0 0 5px color-mix(in srgb, var(--c) 30%, transparent), 0 0 18px var(--c); }
+.jt-stop:hover .jt-dot { transform: scale(1.25); }
+.jt-label { font-size: .7rem; letter-spacing: .16em; text-transform: uppercase; white-space: nowrap; color: #c3cadb; }
+.jt-label em { font-style: normal; color: var(--c); margin-right: 4px; }
+
+@media (max-width: 900px) {
+  .j-pill .j-seg:first-child { display: none; }
+  .j-actions .j-btn-gold { display: none; }
+  .jt-label { display: none; }
+  .jt-stop.current .jt-label { display: block; position: absolute; top: 24px; }
+  .j-card, .j-card.right { left: 50%; right: auto; translate: -50% 0; bottom: 120px; }
+  .window-frame { inset: 8px; border-radius: 26px; }
+  .j-hud { top: 22px; left: 24px; right: 24px; }
+  .j-intro { left: 24px; right: 24px; }
+}
+
+/* ---- journey intensity: arrival flash, card entrance, precise corner marks ---- */
+.j-flash { position: absolute; inset: 0; z-index: 1; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 50% 50%, transparent 35%, color-mix(in srgb, var(--c, #f2c46d) 40%, transparent) 100%); }
+.j-flash.go { animation: jflash 1.2s ease-out; }
+@keyframes jflash { 0% { opacity: 1; } 100% { opacity: 0; } }
+.j-card.enter > *, .j-card.enter li { animation: jcin .7s cubic-bezier(.2,.7,.2,1) both; }
+.j-card.enter h3 { animation-delay: .08s; } .j-card.enter .jc-sub { animation-delay: .16s; }
+.j-card.enter li:nth-child(1) { animation-delay: .24s; } .j-card.enter li:nth-child(2) { animation-delay: .32s; }
+.j-card.enter li:nth-child(3) { animation-delay: .40s; } .j-card.enter li:nth-child(4) { animation-delay: .48s; }
+@keyframes jcin { from { opacity: 0; transform: translateX(-16px); clip-path: inset(0 100% 0 0); } to { opacity: 1; transform: none; clip-path: inset(0 0 0 0); } }
+.j-card::before, .j-card::after { content: ""; position: absolute; width: 14px; height: 14px; border: 2px solid var(--c, #f2c46d); }
+.j-card::before { top: -7px; right: -7px; border-left: 0; border-bottom: 0; }
+.j-card::after { bottom: -7px; right: -7px; border-left: 0; border-top: 0; }
