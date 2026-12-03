@@ -46,8 +46,11 @@
           <span class="j-seg"><i class="j-live"></i><b>AL EXPRESS</b> · MANGALORE → FUTURE</span>
           <span class="j-seg">YEAR <b id="jYear">2020</b></span>
           <span class="j-seg"><b id="jSpeed">0</b> KM/H</span>
+          <button class="j-seg j-sound" id="jSound" type="button">SOUND: <b>OFF</b></button>
         </div>
         <div class="j-actions">
+          <button class="j-btn j-back" id="jBack" type="button">Look back ↺</button>
+          <button class="j-btn j-gyro" id="jGyro" type="button">Motion look</button>
           <a href="#contact" class="j-btn j-btn-gold">Contact ↗</a>
           <button class="j-btn j-btn-dash" id="jSkip" type="button">Skip journey ↓</button>
         </div>
@@ -59,8 +62,13 @@
       <h1>Alice <em>Lobo</em></h1>
       <p class="role"><span id="typed"></span><span class="caret">|</span></p>
       <p class="j-intro-sub">Ride through my journey — from school in Mangalore to an MBA in Marketing &amp; Business Analytics.</p>
-      <div class="j-scroll">Scroll to depart <span>↓</span></div>
+      <div class="j-intro-actions">
+        <button class="btn btn-primary" id="jBoard" type="button">Board with sound 🎧</button>
+        <div class="j-scroll">or scroll to depart <span>↓</span></div>
+      </div>
     </div>
+
+    <div class="j-look" id="jLook">⟲ Drag to look around · press B to look back</div>
 
     <div class="j-card" id="jCard"></div>
 

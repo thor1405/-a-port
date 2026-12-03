@@ -373,7 +373,9 @@ for (let z = 30; z > TRACK_END; z -= 1.2) for (const cx of [0, TRACK2]) sleepers
 scene.add(sleepers.build(0x6f86b8, 0.4));
 
 const poles = new Wire();
+const inZone = z => (z < -168 && z > -212) || (z < -482 && z > -522);
 for (let z = 20; z > TRACK_END; z -= 14) for (const sd of [-1, 1]) {
+  if (inZone(z)) continue;
   poles.seg(sd * 3.2, 0, z, sd * 3.2, 6.6, z); poles.seg(sd * 3.2, 6.2, z, sd * 0.4, 6.2, z); poles.seg(sd * 3.2, 5.2, z, sd * 2.2, 6.2, z);
   poles.seg(sd * 3.2 - 0.15, 0, z, sd * 3.2 - 0.15, 6.6, z);
   for (let y = 0.6; y < 6.4; y += 0.6) poles.seg(sd * 3.2, y, z, sd * 3.2 - 0.15, y + 0.6, z);
@@ -443,6 +445,147 @@ const train = new THREE.Group(); train.add(TW.build(GOLD, 0.85), TA.build(ICE, 0
 train.position.x = TRACK2; train.visible = false; scene.add(train);
 let trainZ = 0, trainNext = 6;
 
+/* ---------------- extra scenery: stars, moon, mountains, trees, river + bridge, tunnel, birds ---------------- */
+const BRIDGE_Z = -190, TUNNEL_A = -486, TUNNEL_B = -518; // tunnel sits between On Stage and the MBA
+
+// stars on a dome that travels with you
+const STARS = 1800, sPos = new Float32Array(STARS * 3);
+for (let i = 0; i < STARS; i++) {
+  const th = Math.random() * Math.PI * 2, ph = Math.random() * Math.PI * 0.48, r = 380;
+  sPos.set([Math.cos(th) * Math.cos(ph) * r, 20 + Math.sin(ph) * r, Math.sin(th) * Math.cos(ph) * r], i * 3);
+}
+const starG = new THREE.BufferGeometry(); starG.setAttribute('position', new THREE.BufferAttribute(sPos, 3));
+const starMat = new THREE.PointsMaterial({ color: 0xfff3d6, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0.85, fog: false, depthWrite: false });
+const stars = new THREE.Points(starG, starMat); scene.add(stars);
+
+// moon with a soft halo
+const moon = new THREE.Group(); scene.add(moon);
+const moonGlow = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, color: 0xdfe8ff, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }));
+moonGlow.scale.setScalar(70); moon.add(moonGlow);
+const MW = new Wire().arc(0, 0, 0, 9, 'xy', 0, Math.PI * 2, 72).arc(0, 0, 0, 9.7, 'xy', 0, Math.PI * 2, 72);
+[[-3, 2, 1.8], [2.5, -1.5, 1.2], [3.5, 3.5, 0.8], [-2, -4, 1.1], [0.5, 0.8, 0.6]].forEach(([cx, cy, r]) => MW.arc(cx, cy, 0, r, 'xy', 0, Math.PI * 2, 20));
+const moonLines = MW.build(0xe8eeff, 0.8); moonLines.material.fog = false; moon.add(moonLines);
+
+// wireframe mountain ranges on both horizons
+const hAt = (x, z) => smooth((Math.abs(x) - 130) / 50) * (18 + 16 * Math.sin(z * 0.013 + x * 0.02) + 10 * Math.sin(z * 0.031 - x * 0.05) + 6 * Math.sin(z * 0.07 + x * 0.11));
+const MT = new Wire();
+for (const sd of [-1, 1]) {
+  const xs = []; for (let x = 130; x <= 270; x += 14) xs.push(sd * x);
+  for (let z = 60; z > TRACK_END - 240; z -= 12) {
+    for (let i = 0; i < xs.length - 1; i++) MT.seg(xs[i], hAt(xs[i], z), z, xs[i + 1], hAt(xs[i + 1], z), z);
+    for (const x of xs) MT.seg(x, hAt(x, z), z, x, hAt(x, z - 12), z - 12);
+  }
+}
+const mountains = MT.build(0x7b6bc4, 0.3); mountains.material.fog = false; scene.add(mountains);
+
+// trees along the line
+const TR = new Wire();
+const blocked = (x, z) => STATIONS.some(s => Math.sign(x) === s.side && Math.abs(z - s.z) < 22)
+  || Math.abs(z - BRIDGE_Z) < 18 || (z < TUNNEL_A + 8 && z > TUNNEL_B - 8) || Math.abs(x - TRACK2) < 3.5;
+for (let placed = 0, tries = 0; placed < 170 && tries < 5000; tries++) {
+  const sd = Math.random() < 0.5 ? -1 : 1, x = sd * (7 + Math.random() * 26), z = 30 - Math.random() * (70 - TRACK_END);
+  if (blocked(x, z)) continue;
+  placed++;
+  const h = 3 + Math.random() * 3.5;
+  TR.seg(x, 0, z, x, h * 0.35, z);
+  for (let k = 0; k < 3; k++) TR.geo(new THREE.ConeGeometry(h * (0.42 - k * 0.1), h * 0.45, 6), x, h * (0.45 + k * 0.2), z, 0, Math.random() * 3, 0);
+}
+scene.add(TR.build(0x7fd1a0, 0.42));
+
+// river crossing with a truss bridge
+const WA = new Wire();
+for (let zz = BRIDGE_Z - 11; zz <= BRIDGE_Z + 11; zz += 1.4) for (let x = -226; x < 220; x += 6) WA.seg(x, 0.03, zz, x + 2 + Math.random() * 2.5, 0.03, zz);
+const river = WA.build(ICE, 0.45); scene.add(river);
+const BK = new Wire();
+for (const zz of [BRIDGE_Z - 12, BRIDGE_Z + 12]) {
+  BK.seg(-220, 0.05, zz, 220, 0.05, zz);
+  for (let x = -220; x < 220; x += 2.2) BK.seg(x, 0.05, zz, x + 0.3, 0.5 + Math.random() * 0.5, zz + (zz > BRIDGE_Z ? 0.3 : -0.3));
+}
+scene.add(BK.build(0x7fd1a0, 0.4));
+const BR = new Wire(), bz0 = BRIDGE_Z + 18, bz1 = BRIDGE_Z - 18, BH = 6.2;
+for (const sd of [-1, 1]) {
+  const x = sd * 2.7;
+  BR.seg(x, 0.4, bz0, x, 0.4, bz1); BR.seg(x, 0.6, bz0, x, 0.6, bz1);
+  BR.line([[x, 0.4, bz0], [x, BH, bz0 - 4], [x, BH, bz1 + 4], [x, 0.4, bz1]]);
+  for (let zz = bz0 - 4; zz >= bz1 + 4; zz -= 3) BR.seg(x, 0.4, zz, x, BH, zz);
+  for (let zz = bz0 - 4; zz > bz1 + 4; zz -= 3) { BR.seg(x, 0.4, zz, x, BH, zz - 3); BR.seg(x, BH, zz, x, 0.4, zz - 3); }
+}
+for (let zz = bz0 - 4; zz >= bz1 + 4; zz -= 3) BR.seg(-2.7, BH, zz, 2.7, BH, zz);
+for (let zz = bz0 - 4; zz > bz1 + 4; zz -= 3) { BR.seg(-2.7, BH, zz, 2.7, BH, zz - 3); BR.seg(2.7, BH, zz, -2.7, BH, zz - 3); }
+for (const zz of [BRIDGE_Z - 6, BRIDGE_Z + 6]) BR.box(6.4, 0.4, 1.6, 0, -0.4, zz);
+for (const zz of [bz0 - 4, bz1 + 4]) BR.line([[-1.6, BH - 1.4, zz], [1.6, BH - 1.4, zz], [1.6, BH - 0.4, zz], [-1.6, BH - 0.4, zz]], true);
+scene.add(BR.build(GOLD, 0.75));
+
+// tunnel through a hill, lit by passing lamps
+const TU = new Wire();
+for (let zz = TUNNEL_A; zz >= TUNNEL_B; zz -= 2) {
+  TU.arc(0, 2.2, zz, 4.6, 'xy', -0.25, Math.PI + 0.25, 28);
+  for (const sd of [-1, 1]) TU.seg(sd * Math.cos(0.25) * 4.6, 2.2 - Math.sin(0.25) * 4.6, zz, sd * Math.cos(0.25) * 4.6, 0, zz);
+}
+for (let k = 0; k <= 10; k++) {
+  const a = -0.25 + k / 10 * (Math.PI + 0.5);
+  TU.seg(Math.cos(a) * 4.6, 2.2 + Math.sin(a) * 4.6, TUNNEL_A, Math.cos(a) * 4.6, 2.2 + Math.sin(a) * 4.6, TUNNEL_B);
+}
+scene.add(TU.build(0x8fa8d8, 0.45));
+const PO = new Wire();
+for (const zz of [TUNNEL_A, TUNNEL_B]) {
+  for (const r of [5.2, 5.8]) PO.arc(0, 2.2, zz, r, 'xy', -0.25, Math.PI + 0.25, 36);
+  const dir = zz === TUNNEL_A ? 1 : -1;
+  for (let k = 0; k < 5; k++) {
+    const R = 9 + k * 6, pts = [];
+    for (let i = 0; i <= 44; i++) { const a = i / 44 * Math.PI; pts.push([Math.cos(a) * R * 1.6, Math.sin(a) * R * 0.75, zz + dir * k * 1.5]); }
+    PO.line(pts);
+  }
+}
+for (let k = -4; k <= 4; k++) PO.seg(k * 6, Math.max(6.6, 17 - Math.abs(k) * 3), TUNNEL_A, k * 6, Math.max(6.6, 17 - Math.abs(k) * 3), TUNNEL_B);
+scene.add(PO.build(GOLD, 0.6));
+for (let zz = TUNNEL_A - 3; zz > TUNNEL_B; zz -= 6) for (const sd of [-1, 1]) {
+  const lamp = new THREE.Sprite(new THREE.SpriteMaterial({ map: orbTex, color: 0xffd2a0, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false }));
+  lamp.position.set(sd * 4.1, 3.4, zz); lamp.scale.setScalar(0.9); scene.add(lamp);
+}
+
+// a flock of birds that keeps you company
+const BIRDS = 22, bPos = new Float32Array(BIRDS * 12), birdOff = [];
+for (let i = 0; i < BIRDS; i++) birdOff.push([(Math.random() - 0.5) * 18, (Math.random() - 0.5) * 5, (Math.random() - 0.5) * 14, Math.random() * 6]);
+const birdG = new THREE.BufferGeometry(); birdG.setAttribute('position', new THREE.BufferAttribute(bPos, 3));
+const birds = new THREE.LineSegments(birdG, new THREE.LineBasicMaterial({ color: 0xe8eeff, transparent: true, opacity: 0.7, fog: false }));
+birds.frustumCulled = false; scene.add(birds);
+
+// occasional shooting star
+const shootG = new THREE.BufferGeometry(); shootG.setAttribute('position', new THREE.BufferAttribute(new Float32Array(6), 3));
+const shoot = new THREE.LineSegments(shootG, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, fog: false }));
+shoot.frustumCulled = false; scene.add(shoot);
+let shootT = 99, shootNext = 4;
+const shootA = new THREE.Vector3(), shootD = new THREE.Vector3();
+
+function updateScenery(t, z, dt) {
+  stars.position.z = z;
+  starMat.opacity = 0.75 + Math.sin(t * 1.7) * 0.1;
+  moon.position.set(-110, 120, z - 320);
+  river.position.x = (t * 2.5) % 6;
+  const cx = Math.sin(t * 0.06) * 40, cy = 22 + Math.sin(t * 0.2) * 3, cz = z - 80 + Math.sin(t * 0.045) * 40;
+  for (let i = 0; i < BIRDS; i++) {
+    const o = birdOff[i], px = cx + o[0], py = cy + o[1] + Math.sin(t * 0.8 + o[3]) * 0.6, pz = cz + o[2];
+    const flap = Math.sin(t * 9 + o[3] * 3) * 0.5;
+    bPos.set([px - 0.9, py + flap, pz, px, py, pz, px, py, pz, px + 0.9, py + flap, pz], i * 12);
+  }
+  birdG.attributes.position.needsUpdate = true;
+  if (t > shootNext) {
+    shootT = 0; shootNext = t + 5 + Math.random() * 8;
+    shootA.set((Math.random() - 0.5) * 300, 140 + Math.random() * 80, z - 250 - Math.random() * 100);
+    shootD.set((Math.random() < 0.5 ? -1 : 1) * 160, -70, 0);
+  }
+  shootT += dt;
+  if (shootT < 0.9) {
+    const k = shootT / 0.9, a = shoot.geometry.attributes.position.array;
+    a[0] = shootA.x + shootD.x * k; a[1] = shootA.y + shootD.y * k; a[2] = shootA.z;
+    const k2 = Math.max(0, k - 0.25);
+    a[3] = shootA.x + shootD.x * k2; a[4] = shootA.y + shootD.y * k2; a[5] = shootA.z;
+    shoot.geometry.attributes.position.needsUpdate = true;
+    shoot.material.opacity = Math.sin(k * Math.PI);
+  } else shoot.material.opacity = 0;
+}
+
 /* ---------------- stations: platform + self-drawing landmark ---------------- */
 const anim = [];
 const platforms = new Wire();
@@ -488,6 +631,106 @@ for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2; fut.seg(Math.cos(
 fut.seg(-260, 0.2, TRACK_END - 18, 260, 0.2, TRACK_END - 18);
 const future = fut.build(ICE, 0.85); scene.add(future);
 
+/* ---------------- sound: rumble, rail clacks, wind, passing train, station chime ---------------- */
+class TrainAudio {
+  constructor() { this.on = false; this.ctx = null; }
+  init() {
+    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    this.master = ctx.createGain(); this.master.gain.value = 0; this.master.connect(ctx.destination);
+    const len = ctx.sampleRate * 3;
+    this.brown = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = this.brown.getChannelData(ch); let last = 0; for (let i = 0; i < len; i++) { last = (last + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = last * 3.5; } }
+    this.white = ctx.createBuffer(1, len, ctx.sampleRate);
+    const wd = this.white.getChannelData(0); for (let i = 0; i < len; i++) wd[i] = Math.random() * 2 - 1;
+    const loop = b => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.start(); return s; };
+    this.rumbleF = ctx.createBiquadFilter(); this.rumbleF.type = 'lowpass'; this.rumbleF.frequency.value = 120;
+    this.rumbleG = ctx.createGain(); this.rumbleG.gain.value = 0.12;
+    loop(this.brown).connect(this.rumbleF).connect(this.rumbleG).connect(this.master);
+    this.windF = ctx.createBiquadFilter(); this.windF.type = 'bandpass'; this.windF.frequency.value = 700; this.windF.Q.value = 0.6;
+    this.windG = ctx.createGain(); this.windG.gain.value = 0;
+    loop(this.white).connect(this.windF).connect(this.windG).connect(this.master);
+    this.hum = ctx.createGain(); this.hum.gain.value = 0.02;
+    [55, 110.5].forEach(f => { const o = ctx.createOscillator(); o.frequency.value = f; o.connect(this.hum); o.start(); });
+    this.hum.connect(this.master);
+    this.passF = ctx.createBiquadFilter(); this.passF.type = 'bandpass'; this.passF.Q.value = 0.8; this.passF.frequency.value = 500;
+    this.passG = ctx.createGain(); this.passG.gain.value = 0;
+    this.passP = ctx.createStereoPanner(); this.passP.pan.value = -0.7;
+    loop(this.brown).connect(this.passF).connect(this.passG).connect(this.passP).connect(this.master);
+    const ir = ctx.createBuffer(2, ctx.sampleRate * 2.2, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) { const d = ir.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 3); }
+    this.verb = ctx.createConvolver(); this.verb.buffer = ir;
+    const vg = ctx.createGain(); vg.gain.value = 0.35; this.verb.connect(vg).connect(this.master);
+  }
+  toggle(force) {
+    if (!this.ctx) this.init();
+    this.on = force ?? !this.on;
+    this.ctx.resume();
+    this.master.gain.setTargetAtTime(this.on ? 0.9 : 0, this.ctx.currentTime, 0.3);
+    return this.on;
+  }
+  update(sp, close, approaching) {
+    if (!this.on) return;
+    const t = this.ctx.currentTime;
+    this.rumbleF.frequency.setTargetAtTime(90 + sp * 260, t, 0.2);
+    this.rumbleG.gain.setTargetAtTime(0.1 + sp * 0.5, t, 0.2);
+    this.windG.gain.setTargetAtTime(sp * sp * 0.18, t, 0.3);
+    this.windF.frequency.setTargetAtTime(500 + sp * 1400, t, 0.3);
+    this.passG.gain.setTargetAtTime(close * close * 0.9, t, 0.08);
+    this.passF.frequency.setTargetAtTime(350 + close * 700 + (approaching ? 300 : 0), t, 0.08);
+  }
+  clack(sp) {
+    if (!this.on) return;
+    const ctx = this.ctx, t0 = ctx.currentTime, gap = clamp(0.5 / (1 + sp * 6), 0.06, 0.25);
+    for (let k = 0; k < 2; k++) {
+      const t = t0 + k * gap;
+      const src = ctx.createBufferSource(); src.buffer = this.white;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1400 + Math.random() * 500; f.Q.value = 2;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.2 + sp * 0.3, t + 0.004); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      const pan = ctx.createStereoPanner(); pan.pan.value = (Math.random() - 0.5) * 0.6;
+      src.connect(f).connect(g).connect(pan).connect(this.master); src.start(t, Math.random() * 2, 0.12);
+      const o = ctx.createOscillator(); o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+      const og = ctx.createGain(); og.gain.setValueAtTime(0.0001, t); og.gain.linearRampToValueAtTime(0.25 + sp * 0.3, t + 0.005); og.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+      o.connect(og).connect(this.master); o.start(t); o.stop(t + 0.2);
+    }
+  }
+  chime() {
+    if (!this.on) return;
+    const ctx = this.ctx, t0 = ctx.currentTime + 0.05;
+    [[659.25, 0], [523.25, 0.42]].forEach(([f, d]) => [1, 2.01, 3.02].forEach((h, i) => {
+      const t = t0 + d, o = ctx.createOscillator(); o.frequency.value = f * h;
+      const g = ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.14 / (i * 2 + 1), t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+      o.connect(g); g.connect(this.master); g.connect(this.verb); o.start(t); o.stop(t + 1.7);
+    }));
+  }
+}
+const audio = new TrainAudio();
+
+/* ---------------- look around: drag (mouse / touch) or phone motion ---------------- */
+const look = { yaw: 0, pitch: 0, drag: false, x: 0, y: 0, idle: 99, touch: false };
+const gyro = { on: false, a0: null, b0: null, yaw: 0, pitch: 0 };
+canvas.style.touchAction = 'pan-y';
+canvas.addEventListener('pointerdown', e => {
+  look.drag = true; look.x = e.clientX; look.y = e.clientY; look.touch = e.pointerType === 'touch';
+  canvas.classList.add('grabbing'); document.getElementById('jLook')?.classList.add('used');
+});
+addEventListener('pointermove', e => {
+  if (!look.drag) return;
+  const dx = e.clientX - look.x, dy = e.clientY - look.y;
+  look.x = e.clientX; look.y = e.clientY;
+  look.yaw += dx * 0.005;
+  if (!look.touch) look.pitch = clamp(look.pitch + dy * 0.004, -0.7, 0.6);
+  look.idle = 0;
+});
+const endDrag = () => { look.drag = false; canvas.classList.remove('grabbing'); };
+addEventListener('pointerup', endDrag); addEventListener('pointercancel', endDrag);
+function onOrient(e) {
+  if (e.alpha == null) return;
+  if (gyro.a0 === null) { gyro.a0 = e.alpha; gyro.b0 = e.beta; }
+  let da = e.alpha - gyro.a0; if (da > 180) da -= 360; if (da < -180) da += 360;
+  gyro.yaw = clamp(da * Math.PI / 180, -2.8, 2.8);
+  gyro.pitch = clamp((e.beta - gyro.b0) * Math.PI / 180, -0.6, 0.6);
+}
+
 /* ---------------- HUD / UI ---------------- */
 const $ = id => document.getElementById(id);
 const intro = $('jIntro'), endEl = $('jEnd'), card = $('jCard'), yearEl = $('jYear'), speedEl = $('jSpeed'), nav = $('nav');
@@ -500,6 +743,20 @@ const scrollRange = () => section.offsetHeight - innerHeight;
 const scrollToP = p => scrollTo({ top: section.offsetTop + p * scrollRange(), behavior: 'smooth' });
 stops.forEach(b => b.addEventListener('click', () => scrollToP(stationP[+b.dataset.i])));
 $('jSkip').addEventListener('click', () => $('about').scrollIntoView({ behavior: 'smooth' }));
+const soundBtn = $('jSound');
+const setSound = on => { soundBtn.querySelector('b').textContent = on ? 'ON' : 'OFF'; soundBtn.classList.toggle('on', on); };
+soundBtn.addEventListener('click', () => setSound(audio.toggle()));
+$('jBoard')?.addEventListener('click', () => { setSound(audio.toggle(true)); scrollToP(stationP[0] * 0.6); });
+const gyroBtn = $('jGyro');
+gyroBtn?.addEventListener('click', async () => {
+  if (gyro.on) { gyro.on = false; removeEventListener('deviceorientation', onOrient); gyroBtn.classList.remove('on'); return; }
+  try {
+    if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+      if (await DeviceOrientationEvent.requestPermission() !== 'granted') return;
+    }
+    gyro.on = true; gyro.a0 = null; addEventListener('deviceorientation', onOrient); gyroBtn.classList.add('on');
+  } catch (err) { console.warn('Motion look unavailable:', err); }
+});
 
 let shown = -1;
 function showCard(i) {
@@ -518,9 +775,26 @@ addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 
 let visible = true;
 new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(section);
 
+const backBtn = $("jBack");
+let lastBack = false;
+function lookBack() {
+  const k = Math.round(look.yaw / (Math.PI * 2)) * Math.PI * 2;
+  look.yaw = Math.cos(look.yaw) < 0 ? k : k + Math.PI;
+  look.pitch = 0;
+  $("jLook")?.classList.add("used");
+}
+backBtn?.addEventListener("click", lookBack);
+addEventListener("keydown", e => {
+  if (e.target.closest && e.target.closest("input, textarea")) return;
+  if (e.key === "b" || e.key === "B") lookBack();
+  else if (e.key === "ArrowLeft") { look.yaw += 0.35; $("jLook")?.classList.add("used"); }
+  else if (e.key === "ArrowRight") { look.yaw -= 0.35; $("jLook")?.classList.add("used"); }
+});
+
 /* ---------------- loop ---------------- */
 const clock = new THREE.Clock();
 let t = 0, speed = 0, yaw = 0, pitch = 0, lastYear = '', lastSpeed = -1, pulse = 0, arrived = -1, shake = 0;
+let prevSpeed = 0, lean = 0, travelled = 0, bump = 0, trainClose = 0, trainApproach = false;
 const targetP = () => clamp(-section.getBoundingClientRect().top / Math.max(1, scrollRange()), 0, 1);
 let p = targetP(), prevZ = zAt(p); // start where the page is (e.g. after a reload) without a speed spike
 
@@ -533,8 +807,11 @@ function frame() {
   t += dt;
   p += (targetP() - p) * Math.min(1, dt * 5.5);
   const z = zAt(p);
-  speed += (Math.abs(z - prevZ) / Math.max(dt, 1e-3) - speed) * 0.1; prevZ = z;
+  const moved = Math.abs(z - prevZ);
+  speed += (moved / Math.max(dt, 1e-3) - speed) * 0.1; prevZ = z;
   const sp = reduced ? 0 : smooth(speed / 45);   // 0..1 "how fast are we going"
+  travelled += moved;
+  if (travelled > 12) { travelled %= 12; bump = 1; audio.clack(sp); } // rail joint every 12 m
 
   // stations: draw-in, glow, look-at, arrival
   let yawT = 0, pitchT = 0, near = -1, nearD = 1e9;
@@ -563,6 +840,7 @@ function frame() {
     arrived = near; pulse = 1; STATIONS[near].waveT = 0;
     flash.style.setProperty('--c', STATIONS[near].color);
     flash.classList.remove('go'); void flash.offsetWidth; flash.classList.add('go');
+    audio.chime();
   }
   if (nearD > 30) arrived = -1;
   pulse *= 0.95;
@@ -575,20 +853,35 @@ function frame() {
       train.position.z = trainZ;
       const close = Math.abs(trainZ + 45 - z);
       shake = Math.max(shake, close < 50 ? (1 - close / 50) * 0.7 : 0);
-      if (trainZ > z + 40) { train.visible = false; trainNext = t + 10 + Math.random() * 8; }
+      trainClose = close < 90 ? 1 - close / 90 : 0; trainApproach = trainZ + 45 < z;
+      if (trainZ > z + 40) { train.visible = false; trainClose = 0; trainNext = t + 10 + Math.random() * 8; }
     }
   }
   shake *= 0.9;
 
-  // camera
-  yaw += (yawT - mouse.x * 0.14 - yaw) * 0.06;
-  pitch += (pitchT - mouse.y * 0.06 - pitch) * 0.06;
+  // body physics: lean with acceleration, rail-joint bumps, breathing
+  const accel = (speed - prevSpeed) / Math.max(dt, 1e-3); prevSpeed = speed;
+  lean += (clamp(accel * 0.0012, -0.06, 0.06) - lean) * 0.08;
+  bump *= 0.82;
+
+  // where you look: auto look-out at stations + your own drag / phone motion
+  const lookYaw = look.yaw + (gyro.on ? gyro.yaw : 0), lookPitch = look.pitch + (gyro.on ? gyro.pitch : 0);
+  const free = clamp(Math.abs(Math.atan2(Math.sin(lookYaw), Math.cos(lookYaw))) / 0.6, 0, 1); // how far from "forward"
+  const facingBack = Math.cos(lookYaw) < 0;
+  if (facingBack !== lastBack) { lastBack = facingBack; backBtn && (backBtn.textContent = facingBack ? "Look ahead ↑" : "Look back ↺"); }
+  yaw += (yawT * (1 - free) - mouse.x * 0.1 * (1 - free) + lookYaw - yaw) * 0.08;
+  pitch += (pitchT * (1 - free) - mouse.y * 0.05 + lookPitch - pitch) * 0.08;
+
   const rattle = sp + shake;
+  const jx = (Math.random() - 0.5) * 0.025 * rattle, jy = (Math.random() - 0.5) * 0.025 * rattle;
   camera.position.set(
-    Math.sin(t * 0.6) * 0.05 + (Math.random() - 0.5) * 0.03 * rattle,
-    2.4 + Math.sin(t * 19) * 0.02 * rattle + Math.sin(t * 1.3) * 0.02 + (Math.random() - 0.5) * 0.03 * rattle,
+    Math.sin(t * 0.6) * 0.04 + jx,
+    2.4 + Math.sin(t * 19) * 0.015 * rattle + Math.sin(t * 1.6) * 0.008 + jy + bump * 0.03 * (0.3 + sp),
     z);
-  camera.rotation.set(pitch - 0.02, yaw, Math.sin(t * 7) * 0.003 * rattle);
+  camera.rotation.set(pitch - 0.02 + lean + bump * 0.004, yaw, Math.sin(t * 0.9) * 0.004 + Math.sin(t * 7) * 0.003 * rattle);
+
+  updateScenery(t, z, dt);
+  audio.update(sp, trainClose, trainApproach);
   const fov = baseFov + sp * 14 - pulse * 3;
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); }
 
