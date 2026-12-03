@@ -1,0 +1,8 @@
+services:
+  portfolio:
+    build: .
+    image: alice-portfolio:latest
+    container_name: alice-portfolio
+    ports:
+      - "7654:80"
+    restart: unless-stopped
