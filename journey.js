@@ -396,7 +396,7 @@ scene.add(sky.build(0x3a6bb5, 0.3));
 const DUST = 2600, dpos = new Float32Array(DUST * 3);
 for (let i = 0; i < DUST; i++) dpos.set([(Math.random() - 0.5) * 90, Math.random() * 22, 30 - Math.random() * (30 - TRACK_END)], i * 3);
 const dg = new THREE.BufferGeometry(); dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3));
-scene.add(new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xa9c2ff, size: 0.05, transparent: true, opacity: 0.4 })));
+const dust = new THREE.Points(dg, new THREE.PointsMaterial({ color: 0xa9c2ff, size: 0.05, transparent: true, opacity: 0.4 })); scene.add(dust);
 
 // soft bokeh orbs
 const tc = document.createElement('canvas'); tc.width = tc.height = 128;
@@ -772,6 +772,46 @@ function showCard(i) {
 const mouse = { x: 0, y: 0 };
 addEventListener('pointermove', e => { mouse.x = (e.clientX / innerWidth) * 2 - 1; mouse.y = (e.clientY / innerHeight) * 2 - 1; }, { passive: true });
 
+/* ---------------- quality levels: 2 = full, 1 = balanced, 0 = lite (e.g. Raspberry Pi) ---------------- */
+const qualityBtn = $("jQuality");
+const UA = navigator.userAgent;
+const weakGPU = /aarch64|armv7|armv8|Raspberry/i.test(UA) && !/Android|iPhone|iPad/i.test(UA);
+const modest = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4 || matchMedia("(pointer: coarse)").matches;
+let qMode = localStorage.getItem("journeyQuality") || "auto";      // auto | high | low
+let tier = qMode === "high" ? 2 : qMode === "low" ? 0 : weakGPU ? 0 : modest ? 1 : 2;
+let useComposer = true;
+function applyTier() {
+  const dpr = devicePixelRatio || 1;
+  renderer.setPixelRatio(tier === 2 ? Math.min(dpr, 1.5) : tier === 1 ? 1 : 0.7);
+  useComposer = tier >= 1;
+  lens.enabled = tier === 2;
+  dust.visible = tier >= 1;
+  stG.setDrawRange(0, tier === 2 ? STREAKS * 2 : tier === 1 ? STREAKS : Math.floor(STREAKS / 2) * 2);
+  orbs.forEach((o, i) => (o.visible = tier === 2 || i % 2 === 0));
+  stars.geometry.setDrawRange(0, tier === 0 ? 700 : STARS);
+  document.body.classList.toggle("lite", tier < 2);
+  resize();
+  if (qualityBtn) qualityBtn.querySelector("b").textContent = qMode === "auto" ? "AUTO" + (tier === 2 ? "" : tier === 1 ? " · MID" : " · LITE") : qMode.toUpperCase();
+}
+qualityBtn?.addEventListener("click", () => {
+  qMode = qMode === "auto" ? "high" : qMode === "high" ? "low" : "auto";
+  localStorage.setItem("journeyQuality", qMode);
+  tier = qMode === "high" ? 2 : qMode === "low" ? 0 : weakGPU ? 0 : modest ? 1 : 2;
+  fpsFrames = 0; fpsTime = -2;
+  applyTier();
+});
+applyTier();
+let fpsFrames = 0, fpsTime = -2;   // first 2 s are warm-up and not measured
+function watchFps(dt) {
+  if (qMode !== "auto" || tier === 0) return;
+  fpsTime += dt; if (fpsTime < 0) return;
+  fpsFrames++;
+  if (fpsTime >= 2.5) {
+    if (fpsFrames / fpsTime < 42) { tier--; applyTier(); }   // too slow: step quality down
+    fpsFrames = 0; fpsTime = 0;
+  }
+}
+
 let visible = true;
 new IntersectionObserver(([e]) => (visible = e.isIntersecting)).observe(section);
 
@@ -925,7 +965,8 @@ function frame() {
   fill.style.width = fp * 100 + '%';
   stops.forEach((b, i) => { b.classList.toggle('passed', p >= stationP[i] - 0.02); b.classList.toggle('current', i === near && nearD < 20); });
 
-  composer.render();
+  if (useComposer) composer.render(); else renderer.render(scene, camera);
+  watchFps(dt);
 }
 frame();
 })().catch(err => console.warn('Journey disabled:', err));

@@ -52,7 +52,7 @@ const scenes = [];
 function addScene(canvas, setup) {
   if (!canvas) return;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, /aarch64|armv7|Raspberry/i.test(navigator.userAgent) && !/Android/i.test(navigator.userAgent) ? 1 : 2));
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   const scene = new THREE.Scene();
   scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;

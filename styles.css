@@ -403,3 +403,13 @@ h4 { font-size: 1.08rem; font-weight: 600; margin-bottom: 6px; }
 @media (max-width: 900px) { .j-look { bottom: 96px; } .j-sound { padding: 11px 14px; } }
 .j-back { min-width: 150px; }
 .j-back:hover { border-color: var(--gold); color: var(--gold); }
+
+/* ---- lite mode (slower GPUs, e.g. Raspberry Pi): drop costly live blur over the 3D canvas ---- */
+.j-quality b { color: var(--gold); }
+body.lite .j-pill, body.lite .j-card, body.lite .j-btn, body.lite .j-look, body.lite .nav.scrolled, body.lite .btn-ghost { backdrop-filter: none; -webkit-backdrop-filter: none; }
+body.lite .j-pill, body.lite .j-look { background: rgba(5,7,13,.85); }
+body.lite .j-card { background: rgba(10,14,26,.94); }
+body.lite .window-frame { box-shadow: 0 0 0 80px #06080e, inset 0 0 0 1px rgba(242,196,109,.18); }
+body.lite .window-frame::before { display: none; }
+body.lite .cursor-glow { display: none; }
+@media (max-width: 900px) { .j-quality { display: none; } }
